@@ -44,6 +44,7 @@ export async function PATCH(
       ...(data.endAt !== undefined ? { endAt: new Date(data.endAt) } : {}),
       ...(data.allDay !== undefined ? { allDay: data.allDay } : {}),
       ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+      ...(data.rrule !== undefined ? { rrule: data.rrule } : {}),
       ...(data.color !== undefined ? { color: data.color } : {}),
       ...(data.isPrivate !== undefined ? { isPrivate: data.isPrivate } : {}),
       version: { increment: 1 },

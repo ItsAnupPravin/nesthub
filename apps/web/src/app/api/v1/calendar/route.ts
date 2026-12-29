@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canViewPrivateRecords, getAuthContext } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { expandRecurringOccurrences, RecurrenceFreq } from "@/lib/recurrence";
 import { publishHouseholdEvent } from "@/lib/sse";
 import { CreateCalendarEventSchema } from "@/lib/validation";
 
@@ -17,13 +18,29 @@ export async function GET(req: NextRequest) {
   const fromDate = fromParam ? new Date(fromParam) : undefined;
   const toDate = toParam ? new Date(toParam) : undefined;
 
-  const [events, scheduledTasks] = await Promise.all([
+  const rangeStart =
+    fromDate && !Number.isNaN(fromDate.getTime())
+      ? fromDate
+      : new Date(Date.now() - 14 * 86400_000);
+  const rangeEnd =
+    toDate && !Number.isNaN(toDate.getTime())
+      ? toDate
+      : new Date(Date.now() + 45 * 86400_000);
+
+  const [rawEvents, scheduledTasks] = await Promise.all([
     prisma.calendarEvent.findMany({
       where: {
         householdId: auth.householdId,
         ...(includePrivate ? {} : { isPrivate: false }),
-        ...(fromDate && !Number.isNaN(fromDate.getTime()) ? { endAt: { gte: fromDate } } : {}),
-        ...(toDate && !Number.isNaN(toDate.getTime()) ? { startAt: { lte: toDate } } : {}),
+        OR: [
+          { rrule: { not: null } },
+          {
+            AND: [
+              { endAt: { gte: rangeStart } },
+              { startAt: { lte: rangeEnd } },
+            ],
+          },
+        ],
       },
       orderBy: { startAt: "asc" },
     }),
@@ -52,6 +69,24 @@ export async function GET(req: NextRequest) {
       orderBy: { schedule: { scheduledAt: "asc" } },
     }),
   ]);
+
+  const events = rawEvents.flatMap((ev) => {
+    if (!ev.rrule) return [ev];
+    const freq = ev.rrule as RecurrenceFreq;
+    return expandRecurringOccurrences({
+      startAt: ev.startAt,
+      endAt: ev.endAt,
+      rrule: freq,
+      timezone: ev.timezone,
+      rangeStart,
+      rangeEnd,
+    }).map((occ) => ({
+      ...ev,
+      startAt: occ.startAt,
+      endAt: occ.endAt,
+      occurrenceStartAt: occ.startAt.toISOString(),
+    }));
+  });
 
   return NextResponse.json({ events, scheduledTasks });
 }
@@ -83,6 +118,7 @@ export async function POST(req: NextRequest) {
       endAt: new Date(data.endAt),
       allDay: data.allDay,
       timezone: data.timezone,
+      rrule: data.rrule ?? null,
       color: data.color,
       isPrivate: data.isPrivate,
     },

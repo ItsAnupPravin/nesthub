@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -14,7 +14,14 @@ interface CalendarEvent {
   startAt: string;
   endAt: string;
   allDay: boolean;
+  rrule?: "DAILY" | "WEEKLY" | "MONTHLY" | null;
   color: string;
+}
+
+interface MemberItem {
+  id: string;
+  displayName: string;
+  avatarColor: string;
 }
 
 interface ScheduledTask {
@@ -22,10 +29,11 @@ interface ScheduledTask {
   title: string;
   status: "TODO" | "IN_PROGRESS" | "DONE";
   durationMin: number;
+  assignee?: { id: string; displayName: string; avatarColor: string } | null;
   schedule: { scheduledAt: string; durationMin: number } | null;
 }
 
-type ViewMode = "week" | "day" | "month" | "agenda";
+type ViewMode = "week" | "day" | "month" | "family" | "agenda";
 
 function startOfMondayWeek(date: Date): Date {
   const d = new Date(date);
@@ -51,13 +59,16 @@ export default function CalendarPage() {
   });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
+  const [members, setMembers] = useState<MemberItem[]>([]);
   const [view, setView] = useState<ViewMode>("week");
   const [anchorDate, setAnchorDate] = useState(() => new Date());
 
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
   const [location, setLocation] = useState("");
+  const [rrule, setRrule] = useState<"" | "DAILY" | "WEEKLY" | "MONTHLY">("");
   const [error, setError] = useState<string | null>(null);
 
   const loadCalendar = useCallback(async () => {
@@ -74,6 +85,7 @@ export default function CalendarPage() {
       name: meData.auth.householdName,
       timezone: meData.auth.householdTimezone,
     });
+    setMembers(meData.members ?? []);
 
     const calRes = await fetch("/api/v1/calendar");
     if (calRes.ok) {
@@ -89,7 +101,7 @@ export default function CalendarPage() {
 
   const sseConnected = useHouseholdStream(Boolean(authenticated), loadCalendar);
 
-  async function createEvent(e: React.FormEvent) {
+  async function saveEvent(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!startAt || !endAt) {
@@ -97,8 +109,11 @@ export default function CalendarPage() {
       return;
     }
 
-    const res = await fetch("/api/v1/calendar", {
-      method: "POST",
+    const url = editingId ? `/api/v1/calendar/${editingId}` : "/api/v1/calendar";
+    const method = editingId ? "PATCH" : "POST";
+
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title,
@@ -106,18 +121,30 @@ export default function CalendarPage() {
         startAt: new Date(startAt).toISOString(),
         endAt: new Date(endAt).toISOString(),
         timezone: household.timezone,
+        rrule: rrule || null,
       }),
     });
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Failed to create event");
+      setError(data.error ?? "Failed to save event");
       return;
     }
 
+    setEditingId(null);
     setTitle("");
     setLocation("");
+    setRrule("");
     loadCalendar();
+  }
+
+  function startEditEvent(ev: CalendarEvent) {
+    setEditingId(ev.id);
+    setTitle(ev.title);
+    setLocation(ev.location ?? "");
+    setRrule(ev.rrule ?? "");
+    setStartAt(new Date(ev.startAt).toISOString().slice(0, 16));
+    setEndAt(new Date(ev.endAt).toISOString().slice(0, 16));
   }
 
   async function deleteEvent(id: string) {
@@ -228,7 +255,7 @@ export default function CalendarPage() {
           </div>
 
           <div className="inline-flex bg-nest-line p-1 rounded-xl gap-1">
-            {(["day", "week", "month", "agenda"] as ViewMode[]).map((mode) => (
+            {(["day", "week", "month", "family", "agenda"] as ViewMode[]).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -246,7 +273,72 @@ export default function CalendarPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[2.2fr_1fr]">
-          {view === "agenda" ? (
+          {view === "family" ? (
+            <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="rounded-2xl border border-nest-line bg-nest-surface p-4 space-y-2">
+                <h2 className="font-semibold text-sm">Shared Events</h2>
+                {events.map((ev, idx) => (
+                  <div
+                    key={`${ev.id}-${idx}`}
+                    className="p-2.5 rounded-xl bg-nest-blue text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate">{ev.title}</div>
+                      <div className="opacity-75">
+                        {new Date(ev.startAt).toLocaleString("en-GB", {
+                          timeZone: household.timezone,
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startEditEvent(ev)}
+                      className="p-1.5 rounded-lg hover:bg-black/10"
+                      aria-label={`Edit ${ev.title}`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {members.map((m) => {
+                const memberTasks = scheduledTasks.filter((t) => t.assignee?.id === m.id);
+                return (
+                  <div
+                    key={m.id}
+                    className="rounded-2xl border border-nest-line bg-nest-surface p-4 space-y-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: m.avatarColor }}
+                      />
+                      <h2 className="font-semibold text-sm">{m.displayName}</h2>
+                    </div>
+                    {memberTasks.length === 0 ? (
+                      <p className="text-xs text-nest-muted">No scheduled tasks.</p>
+                    ) : (
+                      memberTasks.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => toggleTask(t)}
+                          className={`w-full text-left p-2.5 rounded-xl border border-dashed border-nest-accent/50 bg-nest-paper text-xs flex items-center gap-2 ${
+                            t.status === "DONE" ? "line-through opacity-60" : ""
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5 flex-none" />
+                          <span className="truncate">{t.title}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          ) : view === "agenda" ? (
             <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5 space-y-3">
               {events.length === 0 && scheduledTasks.length === 0 ? (
                 <p className="text-sm text-nest-muted">No events or scheduled tasks yet.</p>
@@ -391,9 +483,9 @@ export default function CalendarPage() {
           <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5 h-fit">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
               <Plus className="w-4 h-4" />
-              <span>New Event</span>
+              <span>{editingId ? "Edit Event" : "New Event"}</span>
             </h2>
-            <form onSubmit={createEvent} className="space-y-3">
+            <form onSubmit={saveEvent} className="space-y-3">
               <input
                 type="text"
                 required
@@ -409,6 +501,19 @@ export default function CalendarPage() {
                 onChange={(e) => setLocation(e.target.value)}
                 className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
               />
+              <div>
+                <label className="block text-xs text-nest-muted mb-1">Repeat</label>
+                <select
+                  value={rrule}
+                  onChange={(e) => setRrule(e.target.value as "" | "DAILY" | "WEEKLY" | "MONTHLY")}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-nest-paper border border-nest-line text-sm"
+                >
+                  <option value="">Does not repeat</option>
+                  <option value="DAILY">Daily</option>
+                  <option value="WEEKLY">Weekly</option>
+                  <option value="MONTHLY">Monthly</option>
+                </select>
+              </div>
               <div>
                 <label className="block text-xs text-nest-muted mb-1">Start</label>
                 <input
@@ -432,12 +537,28 @@ export default function CalendarPage() {
               {error ? (
                 <div className="p-2.5 rounded-xl bg-nest-rose text-xs font-medium">{error}</div>
               ) : null}
-              <button
-                type="submit"
-                className="w-full min-h-[44px] rounded-xl bg-nest-accent text-white font-semibold"
-              >
-                Add event
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 min-h-[44px] rounded-xl bg-nest-accent text-white font-semibold"
+                >
+                  {editingId ? "Save changes" : "Add event"}
+                </button>
+                {editingId ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(null);
+                      setTitle("");
+                      setLocation("");
+                      setRrule("");
+                    }}
+                    className="min-h-[44px] px-3 rounded-xl border border-nest-line text-xs"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
             </form>
           </section>
         </div>

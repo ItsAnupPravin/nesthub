@@ -54,6 +54,7 @@ export const CreateCalendarEventSchema = z
     endAt: z.string().datetime(),
     allDay: z.boolean().default(false),
     timezone: z.string().trim().min(1).max(64).default("Europe/Stockholm"),
+    rrule: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).nullable().optional(),
     color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#345e49"),
     isPrivate: z.boolean().default(false),
   })
@@ -70,6 +71,7 @@ export const UpdateCalendarEventSchema = z.object({
   endAt: z.string().datetime().optional(),
   allDay: z.boolean().optional(),
   timezone: z.string().trim().min(1).max(64).optional(),
+  rrule: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).nullable().optional(),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   isPrivate: z.boolean().optional(),
 });

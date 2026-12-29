@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canViewPrivateRecords, hashPassword, verifyPassword } from "@/lib/auth";
+import { expandRecurringOccurrences } from "@/lib/recurrence";
 import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
 import {
   CreateCalendarEventSchema,
@@ -86,5 +87,23 @@ describe("NestHub Phase 1 Foundation", () => {
 
     unsubA();
     unsubB();
+  });
+
+  it("expands weekly recurring events across Europe/Stockholm DST transition preserving wall-clock time", () => {
+    // 2026-03-22 is CET (+01:00) -> 09:00 local = 08:00Z
+    // 2026-03-29 is CEST (+02:00) -> 09:00 local = 07:00Z
+    const occs = expandRecurringOccurrences({
+      startAt: new Date("2026-03-22T08:00:00.000Z"),
+      endAt: new Date("2026-03-22T09:00:00.000Z"),
+      rrule: "WEEKLY",
+      timezone: "Europe/Stockholm",
+      rangeStart: new Date("2026-03-20T00:00:00.000Z"),
+      rangeEnd: new Date("2026-04-05T23:59:59.000Z"),
+    });
+
+    expect(occs).toHaveLength(3);
+    expect(occs[0].startAt.toISOString()).toBe("2026-03-22T08:00:00.000Z");
+    expect(occs[1].startAt.toISOString()).toBe("2026-03-29T07:00:00.000Z");
+    expect(occs[2].startAt.toISOString()).toBe("2026-04-05T07:00:00.000Z");
   });
 });

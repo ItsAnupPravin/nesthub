@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Calendar as CalendarIcon, Clock, Maximize2, Pause, Play, SkipForward } from "lucide-react";
+import { Check, Calendar as CalendarIcon, Clock, Maximize2, MoonStar, Pause, Play, SkipForward, WifiOff } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -55,6 +55,7 @@ export default function HomePage() {
   const [liveTime, setLiveTime] = useState("");
   const [liveDate, setLiveDate] = useState("");
   const [ambientOnly, setAmbientOnly] = useState(false);
+  const [nightMode, setNightMode] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
 
@@ -182,7 +183,9 @@ export default function HomePage() {
       >
         {/* Dominant Ambient Photo / Frame Surface */}
         <section
-          className="relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center"
+          className={`relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center transition-opacity ${
+            nightMode ? "brightness-50 contrast-75" : ""
+          }`}
           style={
             activePhoto
               ? {
@@ -195,10 +198,30 @@ export default function HomePage() {
           }
         >
           <div className="flex justify-between items-start gap-2">
-            <span className="px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-sm text-xs font-semibold tracking-wide">
-              {activePhoto ? activePhoto.title : "Ambient Frame"}
-            </span>
             <div className="flex items-center gap-2">
+              <span className="px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-sm text-xs font-semibold tracking-wide">
+                {activePhoto ? activePhoto.title : "Ambient Frame"}
+              </span>
+              {!sseConnected ? (
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/80 text-black text-xs font-semibold flex items-center gap-1">
+                  <WifiOff className="w-3.5 h-3.5" />
+                  <span>Reconnecting</span>
+                </span>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setNightMode((n) => !n)}
+                className={`min-h-[42px] px-3 rounded-xl backdrop-blur-sm text-xs font-semibold flex items-center gap-1.5 ${
+                  nightMode ? "bg-indigo-950/80 text-indigo-200" : "bg-black/35 hover:bg-black/50"
+                }`}
+                aria-pressed={nightMode}
+                title="Dim ambient display for night"
+              >
+                <MoonStar className="w-4 h-4" />
+                <span className="hidden sm:inline">{nightMode ? "Night on" : "Night"}</span>
+              </button>
               {photos.length > 1 ? (
                 <>
                   <button

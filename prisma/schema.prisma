@@ -113,6 +113,7 @@ model CalendarEvent {
   endAt       DateTime
   allDay      Boolean  @default(false)
   timezone    String   @default("Europe/Stockholm")
+  rrule       String?  // e.g. DAILY | WEEKLY | MONTHLY
   color       String   @default("#345e49")
   isPrivate   Boolean  @default(false)
   version     Int      @default(1)
