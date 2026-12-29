@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Calendar as CalendarIcon, Clock, Maximize2 } from "lucide-react";
+import { Check, Calendar as CalendarIcon, Clock, Maximize2, Pause, Play, SkipForward } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -24,11 +24,17 @@ interface HomeEvent {
   allDay: boolean;
 }
 
+interface HomePhoto {
+  id: string;
+  title: string;
+}
+
 interface HomeData {
   household: { id: string; name: string; timezone: string };
   nextEvent: HomeEvent | null;
   todayEvents: HomeEvent[];
   todayTasks: HomeTask[];
+  photos: HomePhoto[];
   serverTime: string;
 }
 
@@ -49,6 +55,8 @@ export default function HomePage() {
   const [liveTime, setLiveTime] = useState("");
   const [liveDate, setLiveDate] = useState("");
   const [ambientOnly, setAmbientOnly] = useState(false);
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [slideshowPaused, setSlideshowPaused] = useState(false);
 
   const loadData = useCallback(async () => {
     const meRes = await fetch("/api/v1/auth/me");
@@ -82,6 +90,16 @@ export default function HomePage() {
 
   const sseConnected = useHouseholdStream(auth.authenticated, loadData);
 
+  const photos = home?.photos ?? [];
+  const activePhoto = photos.length > 0 ? photos[photoIdx % photos.length] : null;
+
+  useEffect(() => {
+    if (slideshowPaused || photos.length <= 1) return;
+    const id = setInterval(() => {
+      setPhotoIdx((i) => (i + 1) % photos.length);
+    }, 15000);
+    return () => clearInterval(id);
+  }, [slideshowPaused, photos.length]);
   const tz = home?.household.timezone ?? "Europe/Stockholm";
   useEffect(() => {
     const tick = () => {
@@ -164,24 +182,52 @@ export default function HomePage() {
       >
         {/* Dominant Ambient Photo / Frame Surface */}
         <section
-          className="relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md"
-          style={{
-            background:
-              "radial-gradient(circle at 20% 25%, #3d6b54 0%, #1c352a 55%, #11211a 100%)",
-          }}
+          className="relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center"
+          style={
+            activePhoto
+              ? {
+                  backgroundImage: `linear-gradient(transparent 42%, rgba(10, 26, 26, 0.82)), url(/api/v1/photos/${activePhoto.id}/file)`,
+                }
+              : {
+                  background:
+                    "radial-gradient(circle at 20% 25%, #3d6b54 0%, #1c352a 55%, #11211a 100%)",
+                }
+          }
         >
-          <div className="flex justify-between items-start">
-            <span className="px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold tracking-wide">
-              Ambient Frame
+          <div className="flex justify-between items-start gap-2">
+            <span className="px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-sm text-xs font-semibold tracking-wide">
+              {activePhoto ? activePhoto.title : "Ambient Frame"}
             </span>
-            <button
-              type="button"
-              onClick={() => setAmbientOnly((v) => !v)}
-              className="min-h-[42px] px-3.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-xs font-semibold flex items-center gap-2"
-            >
-              <Maximize2 className="w-4 h-4" />
-              <span>{ambientOnly ? "Show panel" : "Focus frame"}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {photos.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSlideshowPaused((p) => !p)}
+                    className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
+                    aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
+                  >
+                    {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
+                    className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
+                    aria-label="Next photo"
+                  >
+                    <SkipForward className="w-4 h-4" />
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setAmbientOnly((v) => !v)}
+                className="min-h-[42px] px-3.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center gap-2"
+              >
+                <Maximize2 className="w-4 h-4" />
+                <span>{ambientOnly ? "Show panel" : "Focus frame"}</span>
+              </button>
+            </div>
           </div>
 
           <div>

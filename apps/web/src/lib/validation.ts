@@ -19,6 +19,7 @@ export const CreateTaskSchema = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]).default("MEDIUM"),
   durationMin: z.number().int().min(5).max(720).default(30),
   assigneeId: z.string().uuid().nullable().optional(),
+  projectId: z.string().uuid().nullable().optional(),
   dueAt: z.string().datetime().nullable().optional(),
   isPrivate: z.boolean().default(false),
   scheduledAt: z.string().datetime().nullable().optional(),
@@ -32,6 +33,7 @@ export const UpdateTaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).optional(),
   durationMin: z.number().int().min(5).max(720).optional(),
   assigneeId: z.string().uuid().nullable().optional(),
+  projectId: z.string().uuid().nullable().optional(),
   dueAt: z.string().datetime().nullable().optional(),
   isPrivate: z.boolean().optional(),
 });
@@ -70,4 +72,18 @@ export const UpdateCalendarEventSchema = z.object({
   timezone: z.string().trim().min(1).max(64).optional(),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   isPrivate: z.boolean().optional(),
+});
+
+export const CreateProjectSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().max(500).optional(),
+  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#345e49"),
+});
+
+export const CreateMemberSchema = z.object({
+  displayName: z.string().trim().min(1).max(60),
+  email: z.string().trim().email().max(120),
+  password: z.string().min(8).max(128),
+  role: z.enum(["ADMIN", "ADULT", "CHILD"]).default("ADULT"),
+  avatarColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#345e49"),
 });

@@ -3,6 +3,8 @@ import { canViewPrivateRecords, hashPassword, verifyPassword } from "@/lib/auth"
 import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
 import {
   CreateCalendarEventSchema,
+  CreateMemberSchema,
+  CreateProjectSchema,
   CreateTaskSchema,
   SetupSchema,
 } from "@/lib/validation";
@@ -55,6 +57,19 @@ describe("NestHub Phase 1 Foundation", () => {
         endAt: "2026-12-29T14:00:00.000Z",
       }).success
     ).toBe(false);
+
+    expect(
+      CreateProjectSchema.safeParse({ name: "Kitchen Renovation", color: "#345e49" }).success
+    ).toBe(true);
+
+    expect(
+      CreateMemberSchema.safeParse({
+        displayName: "Leo",
+        email: "leo@example.com",
+        password: "child-pass-123",
+        role: "CHILD",
+      }).success
+    ).toBe(true);
   });
 
   it("isolates SSE broadcasts by householdId", () => {

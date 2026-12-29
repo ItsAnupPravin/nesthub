@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
     },
     include: {
       schedule: true,
+      project: { select: { id: true, name: true, color: true } },
       assignee: {
         select: { id: true, displayName: true, avatarColor: true },
       },
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
       householdId: auth.householdId,
       createdById: auth.userId,
       assigneeId: data.assigneeId ?? null,
+      projectId: data.projectId ?? null,
       title: data.title,
       notes: data.notes,
       priority: data.priority,
@@ -89,6 +91,7 @@ export async function POST(req: NextRequest) {
     },
     include: {
       schedule: true,
+      project: { select: { id: true, name: true, color: true } },
       assignee: {
         select: { id: true, displayName: true, avatarColor: true },
       },

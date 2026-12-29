@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Calendar, Home, Kanban, Moon, Sun, Sparkles, LogOut } from "lucide-react";
+import { Calendar, Home, Image as ImageIcon, Kanban, Moon, Sun, Sparkles, LogOut, Users } from "lucide-react";
 
 interface AppShellProps {
   householdName?: string;
@@ -69,6 +69,8 @@ export function AppShell({
     { href: "/", label: "Home", icon: Home },
     { href: "/calendar", label: "Calendar", icon: Calendar },
     { href: "/plan", label: "Plan", icon: Kanban },
+    { href: "/photos", label: "Memories", icon: ImageIcon },
+    { href: "/family", label: "Family", icon: Users },
   ];
 
   return (

@@ -1,10 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarPlus, Check, RotateCcw, Plus } from "lucide-react";
+import { CalendarPlus, Check, FolderPlus, Plus, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
+
+interface ProjectItem {
+  id: string;
+  name: string;
+  color: string;
+}
 
 interface TaskItem {
   id: string;
@@ -12,8 +18,11 @@ interface TaskItem {
   priority: "LOW" | "MEDIUM" | "HIGH";
   status: "TODO" | "IN_PROGRESS" | "DONE";
   durationMin: number;
+  project: ProjectItem | null;
   schedule: { scheduledAt: string; durationMin: number } | null;
 }
+
+type PlanTab = "backlog" | "kanban" | "scheduled";
 
 export default function PlanPage() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
@@ -23,13 +32,19 @@ export default function PlanPage() {
     timezone: "Europe/Stockholm",
   });
   const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [tab, setTab] = useState<PlanTab>("backlog");
+
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH">("MEDIUM");
   const [durationMin, setDurationMin] = useState(30);
+  const [projectId, setProjectId] = useState("");
+  const [newProjectName, setNewProjectName] = useState("");
+
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
   const [scheduleAt, setScheduleAt] = useState("");
 
-  const loadTasks = useCallback(async () => {
+  const loadPlan = useCallback(async () => {
     const meRes = await fetch("/api/v1/auth/me");
     if (!meRes.ok) {
       const err = await meRes.json().catch(() => ({ needsSetup: false }));
@@ -44,18 +59,25 @@ export default function PlanPage() {
       timezone: meData.auth.householdTimezone,
     });
 
-    const res = await fetch("/api/v1/tasks");
-    if (res.ok) {
-      const data = await res.json();
+    const [tasksRes, projectsRes] = await Promise.all([
+      fetch("/api/v1/tasks"),
+      fetch("/api/v1/projects"),
+    ]);
+    if (tasksRes.ok) {
+      const data = await tasksRes.json();
       setTasks(data.tasks ?? []);
+    }
+    if (projectsRes.ok) {
+      const data = await projectsRes.json();
+      setProjects(data.projects ?? []);
     }
   }, []);
 
   useEffect(() => {
-    loadTasks();
-  }, [loadTasks]);
+    loadPlan();
+  }, [loadPlan]);
 
-  const sseConnected = useHouseholdStream(Boolean(authenticated), loadTasks);
+  const sseConnected = useHouseholdStream(Boolean(authenticated), loadPlan);
 
   async function addBacklogTask(e: React.FormEvent) {
     e.preventDefault();
@@ -63,19 +85,36 @@ export default function PlanPage() {
     await fetch("/api/v1/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, priority, durationMin }),
+      body: JSON.stringify({
+        title,
+        priority,
+        durationMin,
+        projectId: projectId || null,
+      }),
     });
     setTitle("");
-    loadTasks();
+    loadPlan();
   }
 
-  async function toggleDone(task: TaskItem) {
-    await fetch(`/api/v1/tasks/${task.id}`, {
+  async function addProject(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newProjectName.trim()) return;
+    await fetch("/api/v1/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newProjectName.trim() }),
+    });
+    setNewProjectName("");
+    loadPlan();
+  }
+
+  async function setStatus(taskId: string, status: TaskItem["status"]) {
+    await fetch(`/api/v1/tasks/${taskId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: task.status === "DONE" ? "TODO" : "DONE" }),
+      body: JSON.stringify({ status }),
     });
-    loadTasks();
+    loadPlan();
   }
 
   async function confirmSchedule(taskId: string) {
@@ -91,12 +130,12 @@ export default function PlanPage() {
     });
     setSchedulingId(null);
     setScheduleAt("");
-    loadTasks();
+    loadPlan();
   }
 
   async function unscheduleTask(taskId: string) {
     await fetch(`/api/v1/tasks/${taskId}/schedule`, { method: "DELETE" });
-    loadTasks();
+    loadPlan();
   }
 
   if (authenticated === null) {
@@ -108,7 +147,7 @@ export default function PlanPage() {
   }
 
   if (!authenticated) {
-    return <AuthGate needsSetup={needsSetup} onAuthenticated={loadTasks} />;
+    return <AuthGate needsSetup={needsSetup} onAuthenticated={loadPlan} />;
   }
 
   const backlog = tasks.filter((t) => !t.schedule);
@@ -121,6 +160,48 @@ export default function PlanPage() {
       sseConnected={sseConnected}
     >
       <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex bg-nest-line p-1 rounded-xl gap-1">
+            {(
+              [
+                ["backlog", `Backlog (${backlog.length})`],
+                ["kanban", `Projects & Kanban (${tasks.length})`],
+                ["scheduled", `Scheduled (${scheduled.length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold ${
+                  tab === key
+                    ? "bg-nest-surface text-nest-text shadow-sm"
+                    : "text-nest-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={addProject} className="flex items-center gap-2">
+            <input
+              type="text"
+              placeholder="New project..."
+              value={newProjectName}
+              onChange={(e) => setNewProjectName(e.target.value)}
+              className="min-h-[40px] px-3 rounded-xl bg-nest-surface border border-nest-line text-sm"
+            />
+            <button
+              type="submit"
+              className="min-h-[40px] px-3.5 rounded-xl border border-nest-line bg-nest-surface hover:bg-nest-green text-xs font-semibold flex items-center gap-1.5"
+            >
+              <FolderPlus className="w-4 h-4" />
+              <span>Create project</span>
+            </button>
+          </form>
+        </div>
+
         <form
           onSubmit={addBacklogTask}
           className="bg-nest-surface border border-nest-line rounded-[18px] p-4 flex flex-wrap gap-3 items-center"
@@ -131,8 +212,20 @@ export default function PlanPage() {
             placeholder="Add unscheduled task to backlog..."
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="flex-1 min-w-[220px] min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
+            className="flex-1 min-w-[200px] min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
           />
+          <select
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+            className="min-h-[44px] px-3 rounded-xl bg-nest-paper border border-nest-line text-sm"
+          >
+            <option value="">No project</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as "LOW" | "MEDIUM" | "HIGH")}
@@ -160,16 +253,79 @@ export default function PlanPage() {
           </button>
         </form>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        {tab === "kanban" ? (
+          <div className="grid gap-4 md:grid-cols-3">
+            {(
+              [
+                ["TODO", "Backlog / To Do"],
+                ["IN_PROGRESS", "In Progress"],
+                ["DONE", "Done"],
+              ] as const
+            ).map(([colStatus, heading]) => {
+              const colTasks = tasks.filter((t) => t.status === colStatus);
+              return (
+                <section
+                  key={colStatus}
+                  className="bg-nest-line/60 rounded-[18px] p-4 space-y-3 min-h-[300px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-nest-muted">
+                      {heading}
+                    </h2>
+                    <span className="text-xs font-semibold text-nest-muted">
+                      {colTasks.length}
+                    </span>
+                  </div>
+                  {colTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="p-3.5 rounded-xl bg-nest-surface border border-nest-line space-y-2"
+                    >
+                      <div className="font-medium text-sm">{task.title}</div>
+                      <div className="text-xs text-nest-muted flex flex-wrap gap-2">
+                        <span>{task.priority}</span>
+                        <span>· {task.durationMin}m</span>
+                        {task.project ? <span>· {task.project.name}</span> : null}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {colStatus !== "TODO" ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatus(task.id, "TODO")}
+                            className="px-2.5 py-1 rounded-lg bg-nest-paper border border-nest-line text-xs"
+                          >
+                            To Do
+                          </button>
+                        ) : null}
+                        {colStatus !== "IN_PROGRESS" ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatus(task.id, "IN_PROGRESS")}
+                            className="px-2.5 py-1 rounded-lg bg-nest-paper border border-nest-line text-xs"
+                          >
+                            In Progress
+                          </button>
+                        ) : null}
+                        {colStatus !== "DONE" ? (
+                          <button
+                            type="button"
+                            onClick={() => setStatus(task.id, "DONE")}
+                            className="px-2.5 py-1 rounded-lg bg-nest-green text-nest-accent text-xs font-semibold"
+                          >
+                            Done
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
           <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
-            <h2 className="text-lg font-semibold mb-3">
-              Backlog ({backlog.length})
-            </h2>
-            <p className="text-xs text-nest-muted mb-4">
-              Unscheduled tasks stay here and do not clutter the daily ambient view.
-            </p>
             <ul className="space-y-3">
-              {backlog.map((task) => (
+              {(tab === "backlog" ? backlog : scheduled).map((task) => (
                 <li
                   key={task.id}
                   className="p-3.5 rounded-xl bg-nest-paper border border-nest-line space-y-2"
@@ -178,7 +334,9 @@ export default function PlanPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <button
                         type="button"
-                        onClick={() => toggleDone(task)}
+                        onClick={() =>
+                          setStatus(task.id, task.status === "DONE" ? "TODO" : "DONE")
+                        }
                         className={`w-9 h-9 rounded-lg border flex-none grid place-items-center ${
                           task.status === "DONE"
                             ? "bg-nest-accent border-nest-accent text-white"
@@ -197,17 +355,37 @@ export default function PlanPage() {
                         </div>
                         <div className="text-xs text-nest-muted">
                           {task.priority} · {task.durationMin}m
+                          {task.project ? ` · ${task.project.name}` : ""}
+                          {task.schedule
+                            ? ` · ${new Date(task.schedule.scheduledAt).toLocaleString("en-GB", {
+                                timeZone: household.timezone,
+                                dateStyle: "short",
+                                timeStyle: "short",
+                              })}`
+                            : ""}
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSchedulingId(task.id)}
-                      className="min-h-[40px] px-3 rounded-xl border border-nest-line bg-nest-surface hover:bg-nest-green text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <CalendarPlus className="w-4 h-4" />
-                      <span>Schedule</span>
-                    </button>
+
+                    {task.schedule ? (
+                      <button
+                        type="button"
+                        onClick={() => unscheduleTask(task.id)}
+                        className="min-h-[40px] px-3 rounded-xl border border-nest-line bg-nest-surface hover:bg-nest-amber text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Unschedule</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSchedulingId(task.id)}
+                        className="min-h-[40px] px-3 rounded-xl border border-nest-line bg-nest-surface hover:bg-nest-green text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <CalendarPlus className="w-4 h-4" />
+                        <span>Schedule</span>
+                      </button>
+                    )}
                   </div>
 
                   {schedulingId === task.id ? (
@@ -238,63 +416,7 @@ export default function PlanPage() {
               ))}
             </ul>
           </section>
-
-          <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
-            <h2 className="text-lg font-semibold mb-3">
-              Scheduled ({scheduled.length})
-            </h2>
-            <ul className="space-y-3">
-              {scheduled.map((task) => (
-                <li
-                  key={task.id}
-                  className="p-3.5 rounded-xl bg-nest-paper border border-nest-line flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => toggleDone(task)}
-                      className={`w-9 h-9 rounded-lg border flex-none grid place-items-center ${
-                        task.status === "DONE"
-                          ? "bg-nest-accent border-nest-accent text-white"
-                          : "border-nest-line bg-nest-surface"
-                      }`}
-                    >
-                      {task.status === "DONE" ? <Check className="w-4 h-4" /> : null}
-                    </button>
-                    <div className="min-w-0">
-                      <div
-                        className={`font-medium truncate ${
-                          task.status === "DONE" ? "line-through text-nest-muted" : ""
-                        }`}
-                      >
-                        {task.title}
-                      </div>
-                      <div className="text-xs text-nest-muted">
-                        {task.schedule
-                          ? new Date(task.schedule.scheduledAt).toLocaleString("en-GB", {
-                              timeZone: household.timezone,
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })
-                          : ""}{" "}
-                        · {task.durationMin}m
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => unscheduleTask(task.id)}
-                    className="min-h-[40px] px-3 rounded-xl border border-nest-line bg-nest-surface hover:bg-nest-amber text-xs font-semibold flex items-center gap-1.5"
-                    title="Return to backlog without deleting"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Unschedule</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+        )}
       </div>
     </AppShell>
   );

@@ -8,6 +8,11 @@ export interface HouseholdStreamEvent {
     | "calendar.created"
     | "calendar.updated"
     | "calendar.deleted"
+    | "photo.created"
+    | "photo.deleted"
+    | "project.created"
+    | "project.deleted"
+    | "member.created"
     | "connected";
   householdId: string;
   version: number;

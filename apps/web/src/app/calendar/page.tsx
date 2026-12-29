@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -17,6 +17,31 @@ interface CalendarEvent {
   color: string;
 }
 
+interface ScheduledTask {
+  id: string;
+  title: string;
+  status: "TODO" | "IN_PROGRESS" | "DONE";
+  durationMin: number;
+  schedule: { scheduledAt: string; durationMin: number } | null;
+}
+
+type ViewMode = "week" | "day" | "month" | "agenda";
+
+function startOfMondayWeek(date: Date): Date {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function sameDayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
 export default function CalendarPage() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -25,6 +50,10 @@ export default function CalendarPage() {
     timezone: "Europe/Stockholm",
   });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
+  const [view, setView] = useState<ViewMode>("week");
+  const [anchorDate, setAnchorDate] = useState(() => new Date());
+
   const [title, setTitle] = useState("");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
@@ -50,6 +79,7 @@ export default function CalendarPage() {
     if (calRes.ok) {
       const data = await calRes.json();
       setEvents(data.events ?? []);
+      setScheduledTasks(data.scheduledTasks ?? []);
     }
   }, []);
 
@@ -95,6 +125,42 @@ export default function CalendarPage() {
     loadCalendar();
   }
 
+  async function toggleTask(task: ScheduledTask) {
+    await fetch(`/api/v1/tasks/${task.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: task.status === "DONE" ? "TODO" : "DONE" }),
+    });
+    loadCalendar();
+  }
+
+  const weekDays = useMemo(() => {
+    const start = startOfMondayWeek(anchorDate);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, [anchorDate]);
+
+  const monthDays = useMemo(() => {
+    const first = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+    const start = startOfMondayWeek(first);
+    return Array.from({ length: 35 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, [anchorDate]);
+
+  function stepRange(dir: -1 | 1) {
+    const next = new Date(anchorDate);
+    if (view === "day") next.setDate(next.getDate() + dir);
+    else if (view === "month") next.setMonth(next.getMonth() + dir);
+    else next.setDate(next.getDate() + dir * 7);
+    setAnchorDate(next);
+  }
+
   if (authenticated === null) {
     return (
       <div className="min-h-screen bg-nest-bg grid place-items-center text-nest-muted">
@@ -107,37 +173,95 @@ export default function CalendarPage() {
     return <AuthGate needsSetup={needsSetup} onAuthenticated={loadCalendar} />;
   }
 
+  const todayKey = sameDayKey(new Date());
+
+  const itemsForDay = (day: Date) => {
+    const key = sameDayKey(day);
+    const dayEvents = events.filter((ev) => sameDayKey(new Date(ev.startAt)) === key);
+    const dayTasks = scheduledTasks.filter(
+      (t) => t.schedule && sameDayKey(new Date(t.schedule.scheduledAt)) === key
+    );
+    return { dayEvents, dayTasks };
+  };
+
+  const daysToRender =
+    view === "day" ? [anchorDate] : view === "week" ? weekDays : monthDays;
+
   return (
     <AppShell
       householdName={household.name}
       timezone={household.timezone}
       sseConnected={sseConnected}
     >
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
-          <h1 className="text-2xl font-serif font-medium tracking-tight mb-4">
-            Household Calendar
-          </h1>
-          {events.length === 0 ? (
-            <p className="text-sm text-nest-muted">No events scheduled yet.</p>
-          ) : (
-            <ul className="space-y-3">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => stepRange(-1)}
+              className="min-h-[42px] min-w-[42px] rounded-xl border border-nest-line bg-nest-surface grid place-items-center"
+              aria-label="Previous"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnchorDate(new Date())}
+              className="min-h-[42px] px-3.5 rounded-xl border border-nest-line bg-nest-surface text-sm font-semibold"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => stepRange(1)}
+              className="min-h-[42px] min-w-[42px] rounded-xl border border-nest-line bg-nest-surface grid place-items-center"
+              aria-label="Next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <h1 className="text-xl sm:text-2xl font-serif font-medium tracking-tight ml-2">
+              {anchorDate.toLocaleDateString("en-GB", {
+                month: "long",
+                year: "numeric",
+              })}
+            </h1>
+          </div>
+
+          <div className="inline-flex bg-nest-line p-1 rounded-xl gap-1">
+            {(["day", "week", "month", "agenda"] as ViewMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setView(mode)}
+                className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold capitalize ${
+                  view === mode
+                    ? "bg-nest-surface text-nest-text shadow-sm"
+                    : "text-nest-muted"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-[2.2fr_1fr]">
+          {view === "agenda" ? (
+            <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5 space-y-3">
+              {events.length === 0 && scheduledTasks.length === 0 ? (
+                <p className="text-sm text-nest-muted">No events or scheduled tasks yet.</p>
+              ) : null}
               {events.map((ev) => (
-                <li
+                <div
                   key={ev.id}
-                  className="p-4 rounded-xl bg-nest-paper border border-nest-line flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-xl bg-nest-paper border border-nest-line flex items-center justify-between gap-3"
                 >
                   <div>
                     <div className="font-semibold">{ev.title}</div>
-                    <div className="text-xs text-nest-muted mt-0.5">
+                    <div className="text-xs text-nest-muted">
                       {new Date(ev.startAt).toLocaleString("en-GB", {
                         timeZone: household.timezone,
                         dateStyle: "medium",
-                        timeStyle: "short",
-                      })}{" "}
-                      –{" "}
-                      {new Date(ev.endAt).toLocaleTimeString("en-GB", {
-                        timeZone: household.timezone,
                         timeStyle: "short",
                       })}
                       {ev.location ? ` · ${ev.location}` : ""}
@@ -151,64 +275,172 @@ export default function CalendarPage() {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </li>
+                </div>
               ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5 h-fit">
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Plus className="w-4 h-4" />
-            <span>New Event</span>
-          </h2>
-          <form onSubmit={createEvent} className="space-y-3">
-            <input
-              type="text"
-              required
-              placeholder="Event title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
-            />
-            <input
-              type="text"
-              placeholder="Location (optional)"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
-            />
-            <div>
-              <label className="block text-xs text-nest-muted mb-1">Start</label>
-              <input
-                type="datetime-local"
-                required
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-nest-muted mb-1">End</label>
-              <input
-                type="datetime-local"
-                required
-                value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
-              />
-            </div>
-            {error ? (
-              <div className="p-2.5 rounded-xl bg-nest-rose text-xs font-medium">{error}</div>
-            ) : null}
-            <button
-              type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-nest-accent text-white font-semibold"
+              {scheduledTasks.map((t) => (
+                <div
+                  key={t.id}
+                  className="p-3.5 rounded-xl bg-nest-paper border border-dashed border-nest-accent/50 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(t)}
+                      className={`w-8 h-8 rounded-lg border grid place-items-center ${
+                        t.status === "DONE"
+                          ? "bg-nest-accent border-nest-accent text-white"
+                          : "border-nest-line bg-nest-surface"
+                      }`}
+                    >
+                      {t.status === "DONE" ? <Check className="w-4 h-4" /> : null}
+                    </button>
+                    <div>
+                      <div
+                        className={`font-medium text-sm ${
+                          t.status === "DONE" ? "line-through text-nest-muted" : ""
+                        }`}
+                      >
+                        {t.title}
+                      </div>
+                      <div className="text-xs text-nest-muted">
+                        Task ·{" "}
+                        {t.schedule
+                          ? new Date(t.schedule.scheduledAt).toLocaleString("en-GB", {
+                              timeZone: household.timezone,
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })
+                          : ""}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          ) : (
+            <section
+              className={`grid gap-2 ${
+                view === "day"
+                  ? "grid-cols-1"
+                  : "grid-cols-1 sm:grid-cols-7"
+              }`}
             >
-              Add event
-            </button>
-          </form>
-        </section>
+              {daysToRender.map((day) => {
+                const key = sameDayKey(day);
+                const isToday = key === todayKey;
+                const { dayEvents, dayTasks } = itemsForDay(day);
+                return (
+                  <div
+                    key={key}
+                    className={`rounded-2xl border p-3 min-h-[140px] flex flex-col gap-2 ${
+                      isToday
+                        ? "bg-nest-green/40 border-nest-accent"
+                        : "bg-nest-surface border-nest-line"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-nest-muted">
+                        {day.toLocaleDateString("en-GB", { weekday: "short" })}
+                      </span>
+                      <span
+                        className={`w-7 h-7 rounded-full grid place-items-center ${
+                          isToday ? "bg-nest-accent text-white" : ""
+                        }`}
+                      >
+                        {day.getDate()}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {dayEvents.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="p-2 rounded-lg bg-nest-blue text-xs font-medium flex items-center justify-between gap-1"
+                        >
+                          <span className="truncate">{ev.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => deleteEvent(ev.id)}
+                            className="opacity-70 hover:opacity-100"
+                            aria-label={`Delete ${ev.title}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {dayTasks.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => toggleTask(t)}
+                          className={`w-full text-left p-2 rounded-lg border border-dashed border-nest-accent/50 bg-nest-paper text-xs flex items-center gap-1.5 ${
+                            t.status === "DONE" ? "line-through opacity-60" : ""
+                          }`}
+                        >
+                          <Check className="w-3 h-3 flex-none" />
+                          <span className="truncate">{t.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5 h-fit">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Plus className="w-4 h-4" />
+              <span>New Event</span>
+            </h2>
+            <form onSubmit={createEvent} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="Event title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
+              />
+              <input
+                type="text"
+                placeholder="Location (optional)"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
+              />
+              <div>
+                <label className="block text-xs text-nest-muted mb-1">Start</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={startAt}
+                  onChange={(e) => setStartAt(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-nest-muted mb-1">End</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={endAt}
+                  onChange={(e) => setEndAt(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-nest-paper border border-nest-line"
+                />
+              </div>
+              {error ? (
+                <div className="p-2.5 rounded-xl bg-nest-rose text-xs font-medium">{error}</div>
+              ) : null}
+              <button
+                type="submit"
+                className="w-full min-h-[44px] rounded-xl bg-nest-accent text-white font-semibold"
+              >
+                Add event
+              </button>
+            </form>
+          </section>
+        </div>
       </div>
     </AppShell>
   );

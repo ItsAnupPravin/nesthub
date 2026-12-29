@@ -53,12 +53,14 @@ export async function PATCH(
       ...(data.status !== undefined ? { status: data.status, completedAt } : {}),
       ...(data.durationMin !== undefined ? { durationMin: data.durationMin } : {}),
       ...(data.assigneeId !== undefined ? { assigneeId: data.assigneeId } : {}),
+      ...(data.projectId !== undefined ? { projectId: data.projectId } : {}),
       ...(data.dueAt !== undefined ? { dueAt: data.dueAt ? new Date(data.dueAt) : null } : {}),
       ...(data.isPrivate !== undefined ? { isPrivate: data.isPrivate } : {}),
       version: { increment: 1 },
     },
     include: {
       schedule: true,
+      project: { select: { id: true, name: true, color: true } },
       assignee: {
         select: { id: true, displayName: true, avatarColor: true },
       },

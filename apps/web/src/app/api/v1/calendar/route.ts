@@ -17,17 +17,43 @@ export async function GET(req: NextRequest) {
   const fromDate = fromParam ? new Date(fromParam) : undefined;
   const toDate = toParam ? new Date(toParam) : undefined;
 
-  const events = await prisma.calendarEvent.findMany({
-    where: {
-      householdId: auth.householdId,
-      ...(includePrivate ? {} : { isPrivate: false }),
-      ...(fromDate && !Number.isNaN(fromDate.getTime()) ? { endAt: { gte: fromDate } } : {}),
-      ...(toDate && !Number.isNaN(toDate.getTime()) ? { startAt: { lte: toDate } } : {}),
-    },
-    orderBy: { startAt: "asc" },
-  });
+  const [events, scheduledTasks] = await Promise.all([
+    prisma.calendarEvent.findMany({
+      where: {
+        householdId: auth.householdId,
+        ...(includePrivate ? {} : { isPrivate: false }),
+        ...(fromDate && !Number.isNaN(fromDate.getTime()) ? { endAt: { gte: fromDate } } : {}),
+        ...(toDate && !Number.isNaN(toDate.getTime()) ? { startAt: { lte: toDate } } : {}),
+      },
+      orderBy: { startAt: "asc" },
+    }),
+    prisma.task.findMany({
+      where: {
+        householdId: auth.householdId,
+        ...(includePrivate ? {} : { isPrivate: false }),
+        schedule:
+          fromDate || toDate
+            ? {
+                is: {
+                  scheduledAt: {
+                    ...(fromDate && !Number.isNaN(fromDate.getTime()) ? { gte: fromDate } : {}),
+                    ...(toDate && !Number.isNaN(toDate.getTime()) ? { lte: toDate } : {}),
+                  },
+                },
+              }
+            : { isNot: null },
+      },
+      include: {
+        schedule: true,
+        assignee: {
+          select: { id: true, displayName: true, avatarColor: true },
+        },
+      },
+      orderBy: { schedule: { scheduledAt: "asc" } },
+    }),
+  ]);
 
-  return NextResponse.json({ events });
+  return NextResponse.json({ events, scheduledTasks });
 }
 
 export async function POST(req: NextRequest) {
