@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+export const SetupSchema = z.object({
+  householdName: z.string().trim().min(1).max(80),
+  timezone: z.string().trim().min(1).max(64).default("Europe/Stockholm"),
+  displayName: z.string().trim().min(1).max(60),
+  email: z.string().trim().email().max(120),
+  password: z.string().min(8).max(128),
+});
+
+export const LoginSchema = z.object({
+  email: z.string().trim().email().max(120),
+  password: z.string().min(1).max(128),
+});
+
+export const CreateTaskSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  notes: z.string().trim().max(2000).optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH"]).default("MEDIUM"),
+  durationMin: z.number().int().min(5).max(720).default(30),
+  assigneeId: z.string().uuid().nullable().optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  isPrivate: z.boolean().default(false),
+  scheduledAt: z.string().datetime().nullable().optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
+});
+
+export const UpdateTaskSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
+  status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).optional(),
+  durationMin: z.number().int().min(5).max(720).optional(),
+  assigneeId: z.string().uuid().nullable().optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  isPrivate: z.boolean().optional(),
+});
+
+export const ScheduleTaskSchema = z.object({
+  scheduledAt: z.string().datetime(),
+  durationMin: z.number().int().min(5).max(720).default(30),
+  timezone: z.string().trim().min(1).max(64).default("Europe/Stockholm"),
+  assigneeId: z.string().uuid().nullable().optional(),
+});
+
+export const CreateCalendarEventSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).optional(),
+    location: z.string().trim().max(200).optional(),
+    startAt: z.string().datetime(),
+    endAt: z.string().datetime(),
+    allDay: z.boolean().default(false),
+    timezone: z.string().trim().min(1).max(64).default("Europe/Stockholm"),
+    color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#345e49"),
+    isPrivate: z.boolean().default(false),
+  })
+  .refine((data) => new Date(data.endAt).getTime() >= new Date(data.startAt).getTime(), {
+    message: "endAt must be greater than or equal to startAt",
+    path: ["endAt"],
+  });
+
+export const UpdateCalendarEventSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  startAt: z.string().datetime().optional(),
+  endAt: z.string().datetime().optional(),
+  allDay: z.boolean().optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
+  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  isPrivate: z.boolean().optional(),
+});

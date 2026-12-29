@@ -6,8 +6,8 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 ## Phase Gates
 | Phase | Summary | Status | Notes |
 |---|---|---|---|
-| 0 | Repo, toolchain, ADR 0001, F01–F22 tracker, prototype check | In progress | `feature/foundation` synced with `main`; ADR 0001 added |
-| 1 | Next.js/TS/Tailwind, SQLite/Prisma WAL, auth/household, REST + SSE, tests | Not started | Blocked on Node.js LTS install completing |
+| 0 | Repo, toolchain, ADR 0001, F01–F22 tracker, prototype check | Verified | `feature/foundation` synced with `main`; ADR 0001 added; prototype checks pass |
+| 1 | Next.js/TS/Tailwind, SQLite/Prisma WAL, auth/household, REST + SSE, tests | Implemented (local) | Next.js 15 App Router, Prisma/SQLite WAL, Zod REST + SSE, Vitest unit tests, build passing |
 | 2 | Ambient photo/clock, Calendar, Tasks/Backlog/Plan, Household profiles | Not started | — |
 | 3 | Chores/rewards, routines, shopping, meals/recipes, notes, maintenance, budget | Not started | — |
 | 4 | Integration framework (Google/ICS/CalDAV, weather, Immich, Home Assistant) | Not started | — |

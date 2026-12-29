@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { canViewPrivateRecords, hashPassword, verifyPassword } from "@/lib/auth";
+import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
+import {
+  CreateCalendarEventSchema,
+  CreateTaskSchema,
+  SetupSchema,
+} from "@/lib/validation";
+
+describe("NestHub Phase 1 Foundation", () => {
+  it("hashes and verifies passwords using scrypt", () => {
+    const hash = hashPassword("super-secret-pass");
+    expect(hash).toContain(":");
+    expect(verifyPassword("super-secret-pass", hash)).toBe(true);
+    expect(verifyPassword("wrong-pass", hash)).toBe(false);
+  });
+
+  it("enforces private record visibility by role", () => {
+    const base = {
+      householdId: "h1",
+      householdName: "Home",
+      householdTimezone: "Europe/Stockholm",
+      userId: "u1",
+      displayName: "Member",
+    };
+
+    expect(canViewPrivateRecords({ ...base, role: "ADMIN" })).toBe(true);
+    expect(canViewPrivateRecords({ ...base, role: "ADULT" })).toBe(true);
+    expect(canViewPrivateRecords({ ...base, role: "CHILD" })).toBe(false);
+    expect(canViewPrivateRecords({ ...base, role: "SHARED_DISPLAY" })).toBe(false);
+  });
+
+  it("validates setup, task, and calendar schemas", () => {
+    expect(
+      SetupSchema.safeParse({
+        householdName: "Andersson Home",
+        displayName: "Anup",
+        email: "anup@example.com",
+        password: "strong-password-123",
+      }).success
+    ).toBe(true);
+
+    expect(
+      CreateTaskSchema.safeParse({
+        title: "Buy groceries",
+        priority: "HIGH",
+        durationMin: 45,
+      }).success
+    ).toBe(true);
+
+    expect(
+      CreateCalendarEventSchema.safeParse({
+        title: "Invalid range",
+        startAt: "2026-12-29T15:00:00.000Z",
+        endAt: "2026-12-29T14:00:00.000Z",
+      }).success
+    ).toBe(false);
+  });
+
+  it("isolates SSE broadcasts by householdId", () => {
+    const receivedA: string[] = [];
+    const receivedB: string[] = [];
+
+    const unsubA = subscribeHousehold("household-a", (ev) => receivedA.push(ev.type));
+    const unsubB = subscribeHousehold("household-b", (ev) => receivedB.push(ev.type));
+
+    publishHouseholdEvent("household-a", "task.created", "t1");
+
+    expect(receivedA).toEqual(["task.created"]);
+    expect(receivedB).toEqual([]);
+
+    unsubA();
+    unsubB();
+  });
+});

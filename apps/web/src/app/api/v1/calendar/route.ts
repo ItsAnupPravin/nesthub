@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from "next/server";
+import { canViewPrivateRecords, getAuthContext } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { publishHouseholdEvent } from "@/lib/sse";
+import { CreateCalendarEventSchema } from "@/lib/validation";
+
+export async function GET(req: NextRequest) {
+  const auth = await getAuthContext(req);
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const fromParam = req.nextUrl.searchParams.get("from");
+  const toParam = req.nextUrl.searchParams.get("to");
+  const includePrivate = canViewPrivateRecords(auth);
+
+  const fromDate = fromParam ? new Date(fromParam) : undefined;
+  const toDate = toParam ? new Date(toParam) : undefined;
+
+  const events = await prisma.calendarEvent.findMany({
+    where: {
+      householdId: auth.householdId,
+      ...(includePrivate ? {} : { isPrivate: false }),
+      ...(fromDate && !Number.isNaN(fromDate.getTime()) ? { endAt: { gte: fromDate } } : {}),
+      ...(toDate && !Number.isNaN(toDate.getTime()) ? { startAt: { lte: toDate } } : {}),
+    },
+    orderBy: { startAt: "asc" },
+  });
+
+  return NextResponse.json({ events });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await getAuthContext(req);
+  if (!auth || !auth.userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = CreateCalendarEventSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid calendar event payload", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const data = parsed.data;
+  const event = await prisma.calendarEvent.create({
+    data: {
+      householdId: auth.householdId,
+      createdById: auth.userId,
+      title: data.title,
+      description: data.description,
+      location: data.location,
+      startAt: new Date(data.startAt),
+      endAt: new Date(data.endAt),
+      allDay: data.allDay,
+      timezone: data.timezone,
+      color: data.color,
+      isPrivate: data.isPrivate,
+    },
+  });
+
+  await prisma.auditEntry.create({
+    data: {
+      householdId: auth.householdId,
+      actorUserId: auth.userId,
+      action: "EVENT_CREATED",
+      entityType: "CalendarEvent",
+      entityId: event.id,
+    },
+  });
+
+  publishHouseholdEvent(auth.householdId, "calendar.created", event.id);
+  return NextResponse.json({ event }, { status: 201 });
+}
