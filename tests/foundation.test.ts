@@ -4,6 +4,8 @@ import { getProviderCapability, parseIcsEvents } from "@/lib/integrations";
 import { expandRecurringOccurrences } from "@/lib/recurrence";
 import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
 import {
+  AssistantPromptSchema,
+  AutomationRuleSchema,
   CreateCalendarEventSchema,
   CreateChoreSchema,
   CreateExpenseSchema,
@@ -12,6 +14,8 @@ import {
   CreateProjectSchema,
   CreateRecipeSchema,
   CreateTaskSchema,
+  FitnessSummarySchema,
+  HealthConsentSchema,
   RedeemPairCodeSchema,
   SetupSchema,
 } from "@/lib/validation";
@@ -169,6 +173,32 @@ describe("NestHub Phase 1 Foundation", () => {
         deviceName: "Kitchen Portal 2",
         kind: "DISPLAY",
       }).success
+    ).toBe(true);
+  });
+
+  it("validates Phase 6 fitness consent, automation, and assistant schemas", () => {
+    expect(
+      HealthConsentSchema.safeParse({ provider: "HEALTH_CONNECT", shareSummary: true }).success
+    ).toBe(true);
+    expect(
+      FitnessSummarySchema.safeParse({
+        summaryDate: "2026-12-29",
+        steps: 8200,
+        activeMin: 45,
+        source: "MANUAL",
+      }).success
+    ).toBe(true);
+    expect(
+      AutomationRuleSchema.safeParse({
+        name: "Night dim",
+        trigger: "QUIET_HOURS",
+        action: "DIM_AMBIENT",
+        quietStart: "22:00",
+        quietEnd: "07:00",
+      }).success
+    ).toBe(true);
+    expect(
+      AssistantPromptSchema.safeParse({ prompt: "Add milk to shopping list" }).success
     ).toBe(true);
   });
 });

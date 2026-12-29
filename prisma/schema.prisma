@@ -32,6 +32,9 @@ model Household {
   maintenance MaintenanceItem[]
   expenses    BudgetExpense[]
   integrations IntegrationConnection[]
+  healthConsents HealthConsent[]
+  fitnessSummaries FitnessSummary[]
+  automations AutomationRule[]
   auditLogs   AuditEntry[]
 }
 
@@ -53,6 +56,8 @@ model User {
   chores        ChoreDefinition[]
   choreLogs     ChoreCompletion[]
   rewards       RewardLedger[]
+  healthConsents HealthConsent[]
+  fitnessSummaries FitnessSummary[]
   auditLogs     AuditEntry[]
 }
 
@@ -408,4 +413,53 @@ model IntegrationConnection {
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId, provider])
+}
+
+model HealthConsent {
+  id           String   @id @default(uuid())
+  householdId  String
+  userId       String
+  provider     String   // HEALTH_CONNECT | SAMSUNG_HEALTH | GARMIN | SUUNTO | MANUAL
+  shareSummary Boolean  @default(false)
+  revokedAt    DateTime?
+  consentedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, userId, provider])
+}
+
+model FitnessSummary {
+  id           String   @id @default(uuid())
+  householdId  String
+  userId       String
+  summaryDate  String   // YYYY-MM-DD
+  steps        Int      @default(0)
+  activeMin    Int      @default(0)
+  source       String   @default("MANUAL")
+  createdAt    DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, userId, summaryDate])
+}
+
+model AutomationRule {
+  id          String   @id @default(uuid())
+  householdId String
+  name        String
+  trigger     String   // TIME | TASK_COMPLETED | QUIET_HOURS
+  action      String   // NOTIFY | DIM_AMBIENT | ADD_TASK
+  enabled     Boolean  @default(true)
+  quietStart  String?  // e.g. "22:00"
+  quietEnd    String?  // e.g. "07:00"
+  lastRunAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
 }

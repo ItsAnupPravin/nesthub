@@ -171,3 +171,28 @@ export const RedeemPairCodeSchema = z.object({
   deviceName: z.string().trim().min(1).max(80),
   kind: z.enum(["DISPLAY", "TABLET", "PHONE", "DESKTOP"]).default("DISPLAY"),
 });
+
+export const HealthConsentSchema = z.object({
+  provider: z.enum(["HEALTH_CONNECT", "SAMSUNG_HEALTH", "GARMIN", "SUUNTO", "MANUAL"]),
+  shareSummary: z.boolean(),
+});
+
+export const FitnessSummarySchema = z.object({
+  summaryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  steps: z.number().int().min(0).max(200_000),
+  activeMin: z.number().int().min(0).max(1440),
+  source: z.enum(["HEALTH_CONNECT", "SAMSUNG_HEALTH", "GARMIN", "SUUNTO", "MANUAL"]).default("MANUAL"),
+});
+
+export const AutomationRuleSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  trigger: z.enum(["TIME", "TASK_COMPLETED", "QUIET_HOURS"]),
+  action: z.enum(["NOTIFY", "DIM_AMBIENT", "ADD_TASK"]),
+  enabled: z.boolean().default(true),
+  quietStart: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  quietEnd: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+});
+
+export const AssistantPromptSchema = z.object({
+  prompt: z.string().trim().min(1).max(500),
+});
