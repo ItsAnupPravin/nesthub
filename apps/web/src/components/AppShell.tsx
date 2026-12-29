@@ -3,7 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Calendar, CheckSquare, Home, Image as ImageIcon, Kanban, Moon, Sun, Sparkles, LogOut, Plug, Shield, Tablet, Users, UtensilsCrossed, Wrench } from "lucide-react";
+import {
+  Calendar,
+  CheckSquare,
+  ChevronDown,
+  Home,
+  Image as ImageIcon,
+  Kanban,
+  LogOut,
+  Moon,
+  Plug,
+  Shield,
+  Sparkles,
+  Sun,
+  Tablet,
+  Users,
+  UtensilsCrossed,
+  Wrench,
+} from "lucide-react";
 
 interface AppShellProps {
   householdName?: string;
@@ -13,6 +30,23 @@ interface AppShellProps {
   onLogout?: () => void;
   children: React.ReactNode;
 }
+
+const PRIMARY_NAV = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/calendar", label: "Calendar", icon: Calendar },
+  { href: "/plan", label: "Plan", icon: Kanban },
+  { href: "/chores", label: "Chores", icon: CheckSquare },
+  { href: "/meals", label: "Meals", icon: UtensilsCrossed },
+];
+
+const MORE_NAV = [
+  { href: "/household", label: "Household", icon: Wrench },
+  { href: "/photos", label: "Memories", icon: ImageIcon },
+  { href: "/family", label: "Family", icon: Users },
+  { href: "/integrations", label: "Integrations", icon: Plug },
+  { href: "/devices", label: "Devices", icon: Tablet },
+  { href: "/admin", label: "Admin", icon: Shield },
+];
 
 export function AppShell({
   householdName = "NestHub",
@@ -25,6 +59,7 @@ export function AppShell({
   const pathname = usePathname();
   const [darkMode, setDarkMode] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [clock, setClock] = useState("");
 
   useEffect(() => {
@@ -38,6 +73,10 @@ export function AppShell({
     if (reducedMotion) root.classList.add("reduced");
     else root.classList.remove("reduced");
   }, [reducedMotion]);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -65,24 +104,12 @@ export function AppShell({
     return () => clearInterval(timer);
   }, [timezone]);
 
-  const navItems = [
-    { href: "/", label: "Home", icon: Home },
-    { href: "/calendar", label: "Calendar", icon: Calendar },
-    { href: "/plan", label: "Plan", icon: Kanban },
-    { href: "/chores", label: "Chores", icon: CheckSquare },
-    { href: "/meals", label: "Meals & Shop", icon: UtensilsCrossed },
-    { href: "/household", label: "Household", icon: Wrench },
-    { href: "/integrations", label: "Integrations", icon: Plug },
-    { href: "/devices", label: "Devices", icon: Tablet },
-    { href: "/admin", label: "Admin", icon: Shield },
-    { href: "/photos", label: "Memories", icon: ImageIcon },
-    { href: "/family", label: "Family", icon: Users },
-  ];
+  const isMoreActive = MORE_NAV.some((item) => item.href === pathname);
 
   return (
-    <div className="min-h-screen bg-nest-bg p-2 sm:p-5 flex justify-center">
-      <div className="w-full max-w-[1450px] bg-nest-paper border border-nest-line rounded-[23px] shadow-lg overflow-hidden flex flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-nest-surface border-b border-nest-line">
+    <div className="min-h-screen bg-nest-bg p-2 sm:p-4 lg:p-5 flex justify-center">
+      <div className="w-full max-w-[1480px] bg-nest-paper border border-nest-line rounded-[24px] shadow-xl overflow-hidden flex flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-nest-surface border-b border-nest-line">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-nest-green text-nest-accent font-serif font-bold text-xl grid place-items-center">
               N
@@ -103,14 +130,14 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="text-xl font-semibold tabular-nums tracking-tight px-2 border-r border-nest-line">
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-semibold tabular-nums tracking-tight px-3 border-r border-nest-line">
               {clock || "--:--"}
             </span>
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="min-h-[42px] min-w-[42px] px-3 rounded-xl border border-nest-line bg-nest-paper hover:bg-nest-green flex items-center gap-1.5 text-sm font-medium"
+              className="min-h-[42px] min-w-[42px] px-3 rounded-xl border border-nest-line bg-nest-paper hover:bg-nest-green grid place-items-center"
               aria-label="Toggle dark mode"
               title="Toggle dark/light theme"
             >
@@ -142,8 +169,8 @@ export function AppShell({
           </div>
         </header>
 
-        <nav className="flex items-center gap-2 px-5 py-2.5 bg-nest-surface border-b border-nest-line overflow-x-auto">
-          {navItems.map((item) => {
+        <nav className="relative flex items-center gap-1.5 px-5 py-2.5 bg-nest-surface border-b border-nest-line flex-wrap">
+          {PRIMARY_NAV.map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
             return (
@@ -161,9 +188,48 @@ export function AppShell({
               </Link>
             );
           })}
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((o) => !o)}
+              className={`min-h-[44px] px-4 rounded-xl flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
+                isMoreActive
+                  ? "bg-nest-green text-nest-accent"
+                  : "text-nest-muted hover:bg-nest-paper"
+              }`}
+              aria-expanded={moreOpen}
+            >
+              <span>More</span>
+              <ChevronDown className="w-4 h-4" />
+            </button>
+
+            {moreOpen ? (
+              <div className="absolute left-0 top-full mt-2 z-30 min-w-[200px] bg-nest-surface border border-nest-line rounded-2xl shadow-xl p-2 grid gap-1">
+                {MORE_NAV.map((item) => {
+                  const active = pathname === item.href;
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`min-h-[42px] px-3.5 rounded-xl flex items-center gap-2.5 text-sm font-medium ${
+                        active
+                          ? "bg-nest-green text-nest-accent font-semibold"
+                          : "text-nest-text hover:bg-nest-paper"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
         </nav>
 
-        <main className="flex-1 p-5 sm:p-7">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-7">{children}</main>
       </div>
     </div>
   );
