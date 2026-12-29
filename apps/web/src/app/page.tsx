@@ -1,7 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Calendar as CalendarIcon, Clock, Maximize2, MoonStar, Pause, Play, SkipForward, WifiOff } from "lucide-react";
+import {
+  Check,
+  Calendar as CalendarIcon,
+  Clock,
+  Maximize2,
+  MoonStar,
+  Pause,
+  Play,
+  SkipForward,
+  WifiOff,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -102,6 +112,7 @@ export default function HomePage() {
     }, 15000);
     return () => clearInterval(id);
   }, [slideshowPaused, photos.length]);
+
   const tz = home?.household.timezone ?? "Europe/Stockholm";
   useEffect(() => {
     const tick = () => {
@@ -184,7 +195,7 @@ export default function HomePage() {
       >
         {/* Dominant Ambient Photo / Frame Surface */}
         <section
-          className={`relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center transition-opacity ${
+          className={`relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center transition-all duration-300 ${
             nightMode ? "brightness-50 contrast-75" : ""
           }`}
           style={
@@ -209,12 +220,8 @@ export default function HomePage() {
                   <span>Reconnecting</span>
                 </span>
               ) : null}
-              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
             </div>
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -256,57 +263,32 @@ export default function HomePage() {
                 <Maximize2 className="w-4 h-4" />
                 <span>{ambientOnly ? "Show panel" : "Focus frame"}</span>
               </button>
-              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
             </div>
           </div>
 
           <div>
             <div className="text-6xl sm:text-7xl font-semibold tracking-tight tabular-nums leading-none">
               {liveTime || "--:--"}
-              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
             </div>
             <div className="text-lg sm:text-xl text-white/85 mt-2 font-medium">
               {liveDate}
-              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
             </div>
           </div>
         </section>
 
-        {/* Restrained Side Panel: Next Event + Current Scheduled Tasks */}
+        {/* Restrained Side Panel: Next Event + Dinner + Current Scheduled Tasks */}
         {!ambientOnly ? (
           <aside className="flex flex-col gap-4">
             <div className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
               <div className="text-xs font-bold uppercase tracking-wider text-nest-muted mb-2 flex items-center gap-2">
                 <CalendarIcon className="w-3.5 h-3.5" />
                 <span>Next up</span>
-                {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+              </div>
               {home?.nextEvent ? (
                 <div>
                   <div className="text-lg font-semibold leading-snug">
                     {home.nextEvent.title}
-                    {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+                  </div>
                   <div className="text-sm text-nest-muted mt-1 flex items-center gap-2">
                     <Clock className="w-3.5 h-3.5" />
                     <span>
@@ -319,24 +301,16 @@ export default function HomePage() {
                     {home.nextEvent.location ? (
                       <span>· {home.nextEvent.location}</span>
                     ) : null}
-                    {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
+                  </div>
                 </div>
-              ) : null}
-            </div>
-                  {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
               ) : (
                 <p className="text-sm text-nest-muted">No upcoming events today.</p>
               )}
+
               {home?.tonightDinner ? (
                 <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
+                  Dinner tonight:{" "}
+                  <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
                 </div>
               ) : null}
             </div>
@@ -345,21 +319,11 @@ export default function HomePage() {
               <div className="flex items-center justify-between mb-3">
                 <div className="text-xs font-bold uppercase tracking-wider text-nest-muted">
                   Today&apos;s scheduled tasks
-                  {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
                 </div>
-              ) : null}
-            </div>
                 <span className="text-xs text-nest-muted">
                   {home?.todayTasks.filter((t) => t.status !== "DONE").length ?? 0} remaining
                 </span>
-                {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+              </div>
 
               {home?.todayTasks && home.todayTasks.length > 0 ? (
                 <ul className="divide-y divide-nest-line">
@@ -386,30 +350,15 @@ export default function HomePage() {
                             }`}
                           >
                             {task.title}
-                            {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+                          </div>
                           {task.schedule ? (
                             <div className="text-xs text-nest-muted">
                               {formatTime(task.schedule.scheduledAt)} ·{" "}
                               {task.schedule.durationMin}m
                               {task.assignee ? ` · ${task.assignee.displayName}` : ""}
-                              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+                            </div>
                           ) : null}
-                          {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
-            </div>
+                        </div>
                       </li>
                     );
                   })}
@@ -419,11 +368,6 @@ export default function HomePage() {
                   Nothing scheduled for today. Schedule items from Plan when ready.
                 </p>
               )}
-              {home?.tonightDinner ? (
-                <div className="mt-3 pt-3 border-t border-nest-line text-xs text-nest-muted">
-                  Dinner tonight: <span className="font-semibold text-nest-text">{home.tonightDinner.title}</span>
-                </div>
-              ) : null}
             </div>
           </aside>
         ) : null}
