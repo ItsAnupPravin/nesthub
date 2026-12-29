@@ -1,43 +1,57 @@
 # NestHub — self-hosted family operating system
-Development starter for Anup's Surface Laptop 3, with eventual Dell Latitude 7490 / mini-PC deployment.
 
-## Start here
-- `AGENTS.md`: persistent guidance for Codex.
-- `docs/PRODUCT.md`: complete consolidated product scope and acceptance criteria.
-- `docs/ARCHITECTURE.md`: proposed architecture, platforms, data, and deployment.
-- `docs/ROADMAP.md`: implementation order, feature stories, release gates.
-- `docs/CODEX_START.md`: first Codex task and development workflow.
-- `prototype/`: exact approved interactive visual design (the latest ambient home, all twenty-plus feature screens, animations, tablet/Portal/phone previews).
+Privacy-first, self-hosted family operating system built as a modular **Next.js 15 App Router + TypeScript + Tailwind CSS + Prisma/SQLite (WAL) + Zod + REST + SSE + PWA** monolith, with a companion **Android/Kotlin** client scaffold for **Galaxy Tab S10+** and **Meta Portal 2 (1280×800)**.
 
-The prototype is working frontend demonstration code, NOT a production application. No authentication, live integrations, backend, persistent household data, background services, or native apps are implemented yet. It contains illustrative family names, dates, and photographs. Demo photos should be replaced with personally owned/licensed images before publishing the product. The core product must remain usable without subscription or external cloud services. Integrations are optional/consent-based.
+> **Visual Reference:** The original approved interactive demonstration remains untouched in `prototype/`.
 
-## Preview on Fedora / Ubuntu (no dependencies beyond Python)
-```bash
-python3 -m http.server 8080 --bind 127.0.0.1 --directory prototype
+## Repository Structure
 ```
-Open <http://localhost:8080> in Chrome or Firefox on the Surface. Tap the display icon to enter presentation mode; use the preview selector to compare device layouts. This local server is for the prototype, not production. Stop with Ctrl+C. Screen wake lock is browser/OS-dependent; do not infer Portal support until tested.
-
-Optional check:
-```bash
-node --check prototype/app.js
-python3 scripts/check_prototype.py
+NestHub/
+  apps/
+    web/            # Next.js App Router UI, REST API (/api/v1/*), SSE (/api/v1/stream), PWA
+    android/        # Lightweight Kotlin client for Galaxy Tab S10+ & Meta Portal 2
+  prisma/           # SQLite schema (WAL mode)
+  tests/            # Vitest unit tests
+  deploy/           # Containerfile, Podman/Docker Compose (SELinux :Z), backup/restore scripts
+  scripts/          # Prototype checks & read-only Portal 2 ADB probe
+  docs/             # PRODUCT.md, ARCHITECTURE.md, ROADMAP.md, STATUS.md, ADR 0001
+  prototype/        # Immutable approved visual benchmark
 ```
 
-## Source control
-For a new repository:
-```bash
-git init -b main
-git add .
-git commit -m "Import approved NestHub prototype and product plan"
-# Create a private, empty remote repository first, then replace the URL.
-git remote add origin https://github.com/YOUR_USERNAME/nesthub.git
-git push -u origin main
-```
-If you already have a nonempty repository, do not overwrite files or history: clone it, copy these files into a new branch, review and commit. Do not copy deployment credentials, device keys, or household data. Keep this archive's prototype unchanged as a visual benchmark.
+## Quick Start (Local Development)
+1. Copy `.env.example` to `.env` and set a strong `SESSION_SECRET`.
+2. Install dependencies, push the SQLite schema, and start the dev server:
+   ```bash
+   npm install
+   npm run db:generate
+   npm run db:push
+   npm run dev
+   ```
+3. Open **http://127.0.0.1:3000** to create your household admin account.
 
-## Start working in Codex
+## Verification Commands
 ```bash
-cd /path/to/NestHub
-codex
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run check:prototype
 ```
-Read `docs/CODEX_START.md` and paste the First task prompt. Use the existing Codex installation and sign in if prompted. Create frequent Git checkpoints. The first implementation milestone establishes a real persistent server, shared data model, and production web app; all modules in PRODUCT.md stay in scope for the complete product.
+
+## Implemented Modules (see [docs/STATUS.md](docs/STATUS.md))
+- **Home (`/`)**: Photo-led ambient frame (~60/40), live timezone clock/date, slideshow controls, night mode, next event, today's scheduled tasks, and tonight's dinner.
+- **Calendar (`/calendar`)**: Day / Week / Month / Family / Agenda views, event editing, scheduled tasks, and DST-safe recurrence (`DAILY` / `WEEKLY` / `MONTHLY`).
+- **Plan (`/plan`)**: Unified 4-column Kanban board (**Backlog**, **Scheduled**, **In Progress**, **Done**) with project filter pills, drag-and-drop, and schedule/unschedule without data loss.
+- **Chores & Routines (`/chores`)**: Idempotent daily chore completions with `RewardLedger`, plus morning/evening routines.
+- **Meals & Shopping (`/meals`)**: Weekly dinner plan, recipes, deduplicated shopping list generation, and shared grocery list.
+- **More →** Household (`Noticeboard`, `Maintenance`, private `Budget`), `Memories` (local JPEG/PNG/WebP album), `Family` (ADMIN/ADULT/CHILD profiles), `Integrations` (ICS parser + explicit `MOCK`/`DISCONNECTED` status for Weather, Immich, Home Assistant), `Devices` (10-min pairing codes, scoped tokens, revocation), and `Admin` (Fitness consent, optional local Ollama preview, Automations/quiet hours, JSON export).
+
+## Clients & Deployment
+- **Galaxy Tab S10+ & Meta Portal 2:** See [apps/android/README.md](apps/android/README.md) (safe coexistence with Immortal Launcher & PortalHub; no root/ROM changes). You can also install the web app directly as a **PWA** on Chrome.
+- **Podman / Docker Compose (Fedora SELinux enforcing):** See [deploy/README.md](deploy/README.md).
+- **Portal 2 Diagnostics (read-only):** `scripts/portal_probe.sh`.
+
+## Privacy & Security
+- Never commit `.env`, SQLite databases (`data/`), uploaded photos (`uploads/`), backups, credentials, or health data.
+- Demo photos in `prototype/` should be replaced with personally owned/licensed images before public release.
+- External integrations remain explicitly labeled `MOCK` / `DISCONNECTED` until real credentials are provided via environment variables.

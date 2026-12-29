@@ -39,4 +39,4 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 | F19 | Widgets and notifications | Not started | — | Pending native Android/desktop widget builds |
 | F20 | Devices | Implemented (local) | Unit tests | 10-min pairing codes, scoped bearer tokens, device revocation |
 | F21 | Admin | Implemented (local) | Build verified | Full JSON household export; backup/restore scripts in `deploy/` |
-| F22 | Cross-platform apps | Implemented (local) | Build verified | PWA manifest & offline shell SW; Portal 2 read-only probe script |
+| F22 | Cross-platform apps | Implemented (local) | Build verified | PWA manifest & SW; Android/Kotlin Galaxy Tab S10+ & Portal 2 scaffold (`apps/android/`); APK build requires Android SDK |
