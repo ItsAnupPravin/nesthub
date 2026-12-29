@@ -114,6 +114,12 @@ export default function HomePage() {
     return () => clearInterval(id);
   }, [slideshowPaused, photos.length]);
 
+  useEffect(() => {
+    if (!showControls) return;
+    const id = setTimeout(() => setShowControls(false), 5000);
+    return () => clearTimeout(id);
+  }, [showControls, nightMode, slideshowPaused, photoIdx, ambientOnly]);
+
   const tz = home?.household.timezone ?? "Europe/Stockholm";
   useEffect(() => {
     const tick = () => {
