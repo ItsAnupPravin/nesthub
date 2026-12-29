@@ -335,9 +335,9 @@ export default function PlanPage() {
               }}
               onDragLeave={() => setDragOverCol(null)}
               onDrop={() => handleDropOnColumn(col.key)}
-              className={`rounded-[18px] p-4 space-y-3 min-h-[360px] border transition-colors ${
+              className={`rounded-[18px] p-4 space-y-3 min-h-[360px] border transition-all duration-200 ${
                 dragOverCol === col.key
-                  ? "bg-nest-green/35 border-nest-accent"
+                  ? "bg-nest-green/35 border-nest-accent scale-[1.01] shadow-md"
                   : "bg-nest-line/55 border-nest-line"
               }`}
             >
@@ -368,7 +368,11 @@ export default function PlanPage() {
                     setDraggedTaskId(null);
                     setDragOverCol(null);
                   }}
-                  className="p-3.5 rounded-xl bg-nest-surface border border-nest-line space-y-2.5 cursor-grab active:cursor-grabbing shadow-sm"
+                  className={`p-3.5 rounded-xl bg-nest-surface border border-nest-line space-y-2.5 cursor-grab active:cursor-grabbing transition-all duration-200 ${
+                    draggedTaskId === task.id
+                      ? "scale-[1.02] opacity-75 shadow-lg ring-2 ring-nest-accent"
+                      : "shadow-sm hover:shadow-md"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div
