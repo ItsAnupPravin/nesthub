@@ -15,6 +15,10 @@ uploads/
 backups/
 android/.gradle/
 android/local.properties
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/app/build/
+apps/android/build/
 *.jks
 *.keystore
 .DS_Store
