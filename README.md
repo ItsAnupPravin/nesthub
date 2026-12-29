@@ -47,7 +47,16 @@ npm run check:prototype
 - **More →** Household (`Noticeboard`, `Maintenance`, private `Budget`), `Memories` (local JPEG/PNG/WebP album), `Family` (ADMIN/ADULT/CHILD profiles), `Integrations` (ICS parser + explicit `MOCK`/`DISCONNECTED` status for Weather, Immich, Home Assistant), `Devices` (10-min pairing codes, scoped tokens, revocation), and `Admin` (Fitness consent, optional local Ollama preview, Automations/quiet hours, JSON export).
 
 ## Clients & Deployment
-- **Galaxy Tab S10+ & Meta Portal 2:** See [apps/android/README.md](apps/android/README.md) (safe coexistence with Immortal Launcher & PortalHub; no root/ROM changes). You can also install the web app directly as a **PWA** on Chrome.
+| Platform | App / Client | Status |
+|---|---|---|
+| **Web / PWA** (all platforms) | `apps/web/` (`manifest.webmanifest` + `sw.js`) | Ready now — install from Chrome/Edge/Safari |
+| **Android** (Galaxy Tab S10+, phones) | `apps/android/` (Kotlin Views + WebView, `sensorLandscape`, keep-awake) | Scaffolded; build APK in Android Studio |
+| **Meta Portal 2 (`1280×800`)** | `apps/android/` + `scripts/portal_probe.sh` | Safe coexistence with Immortal Launcher & PortalHub |
+| **Desktop** (Windows / Linux / macOS) | `apps/desktop/` (Tauri v2 shell) | Scaffolded; requires Rust (`cargo`) to compile |
+| **iOS / iPadOS** | PWA (`Add to Home Screen` via Safari) | Native Xcode app deferred per `docs/PRODUCT.md` |
+
+- **Galaxy Tab S10+ & Meta Portal 2:** See [apps/android/README.md](apps/android/README.md).
+- **Desktop (Windows / Linux / macOS):** See [apps/desktop/README.md](apps/desktop/README.md).
 - **Podman / Docker Compose (Fedora SELinux enforcing):** See [deploy/README.md](deploy/README.md).
 - **Portal 2 Diagnostics (read-only):** `scripts/portal_probe.sh`.
 
