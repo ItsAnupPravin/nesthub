@@ -1,0 +1,16 @@
+{
+  "name": "NestHub",
+  "short_name": "NestHub",
+  "description": "Self-hosted, privacy-first family operating system",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101b17",
+  "theme_color": "#345e49",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

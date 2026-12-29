@@ -8,9 +8,11 @@ import {
   CreateChoreSchema,
   CreateExpenseSchema,
   CreateMemberSchema,
+  CreatePairCodeSchema,
   CreateProjectSchema,
   CreateRecipeSchema,
   CreateTaskSchema,
+  RedeemPairCodeSchema,
   SetupSchema,
 } from "@/lib/validation";
 
@@ -157,5 +159,16 @@ describe("NestHub Phase 1 Foundation", () => {
     expect(getProviderCapability("HOME_ASSISTANT", "MOCK").status).toBe("MOCK");
     expect(getProviderCapability("HOME_ASSISTANT", "LIVE").status).toBe("DISCONNECTED");
     expect(getProviderCapability("IMMICH", "LIVE").status).toBe("DISCONNECTED");
+  });
+
+  it("validates device pairing schemas", () => {
+    expect(CreatePairCodeSchema.safeParse({ scope: "SHARED_DISPLAY" }).success).toBe(true);
+    expect(
+      RedeemPairCodeSchema.safeParse({
+        code: "AB12CD",
+        deviceName: "Kitchen Portal 2",
+        kind: "DISPLAY",
+      }).success
+    ).toBe(true);
   });
 });

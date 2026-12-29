@@ -161,3 +161,13 @@ export const CreateIntegrationSchema = z.object({
   mode: z.enum(["LIVE", "MOCK"]).default("MOCK"),
   config: z.record(z.string(), z.string()).default({}),
 });
+
+export const CreatePairCodeSchema = z.object({
+  scope: z.enum(["SHARED_DISPLAY", "PERSONAL"]).default("SHARED_DISPLAY"),
+});
+
+export const RedeemPairCodeSchema = z.object({
+  code: z.string().trim().min(4).max(16),
+  deviceName: z.string().trim().min(1).max(80),
+  kind: z.enum(["DISPLAY", "TABLET", "PHONE", "DESKTOP"]).default("DISPLAY"),
+});
