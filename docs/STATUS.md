@@ -10,7 +10,7 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 | 1 | Next.js/TS/Tailwind, SQLite/Prisma WAL, auth/household, REST + SSE, tests | Implemented (local) | Next.js 15 App Router, Prisma/SQLite WAL, Zod REST + SSE, Vitest unit tests, build passing |
 | 2 | Ambient photo/clock, Calendar, Tasks/Backlog/Plan, Household profiles | Implemented (local) | Ambient slideshow, Day/Week/Month/Agenda calendar, Projects Kanban, Member profiles |
 | 3 | Chores/rewards, routines, shopping, meals/recipes, notes, maintenance, budget | Implemented (local) | Chores idempotence, Routines, Meals/Recipes -> Shopping, Noticeboard, Maintenance, Private Budget |
-| 4 | Integration framework (Google/ICS/CalDAV, weather, Immich, Home Assistant) | Not started | — |
+| 4 | Integration framework (Google/ICS/CalDAV, weather, Immich, Home Assistant) | Implemented (local) | ICS parser, capability checks, explicit MOCK/DISCONNECTED status |
 | 5 | PWA offline, Android/Portal 2 probe & client, Linux desktop, kiosk/night mode | Not started | — |
 | 6 | Fitness/Health Connect, Ollama assistant, automations, widgets/notifications | Not started | — |
 | 7 | RC1 security review, backup/restore, fresh-host Podman/Docker deploy | Not started | — |
@@ -28,12 +28,12 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 | F08 | Meals and recipes | Implemented (local) | Build verified | Meal calendar, recipes, & shopping list generation |
 | F09 | Shopping | Implemented (local) | Build verified | Shared list, check/clear, SSE sync |
 | F10 | Memories | Implemented (local) | Build verified | Local album upload/delete/serve; Immich adapter pending Phase 4 |
-| F11 | Weather/transport | Not started | — | Provider adapters pending Phase 4 |
+| F11 | Weather/transport | Implemented (local) | Unit tests | Explicit MOCK/DISCONNECTED status; live env adapters ready |
 | F12 | Family fitness | Not started | — | Health Connect pending Phase 6 |
 | F13 | Noticeboard and family coordination | Implemented (local) | Build verified | Pinned notices & household sharing |
 | F14 | Household maintenance | Implemented (local) | Build verified | Due-date maintenance items |
 | F15 | Household budget | Implemented (local) | Unit tests | Private by default (Adult/Admin only; 403 for Child/Display) |
-| F16 | Smart home | Not started | — | Home Assistant pending Phase 4 |
+| F16 | Smart home | Implemented (local) | Unit tests | Home Assistant adapter with explicit MOCK/DISCONNECTED status |
 | F17 | Optional AI assistant | Not started | — | Ollama optional pending Phase 6 |
 | F18 | Automations | Not started | — | — |
 | F19 | Widgets and notifications | Not started | — | — |

@@ -14,6 +14,7 @@ export interface HouseholdStreamEvent {
     | "project.deleted"
     | "member.created"
     | "daily.updated"
+    | "integration.updated"
     | "connected";
   householdId: string;
   version: number;

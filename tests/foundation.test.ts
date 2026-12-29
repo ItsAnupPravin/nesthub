@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canViewPrivateRecords, hashPassword, verifyPassword } from "@/lib/auth";
+import { getProviderCapability, parseIcsEvents } from "@/lib/integrations";
 import { expandRecurringOccurrences } from "@/lib/recurrence";
 import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
 import {
@@ -132,5 +133,29 @@ describe("NestHub Phase 1 Foundation", () => {
         expenseDate: "2026-12-29",
       }).success
     ).toBe(true);
+  });
+
+  it("parses ICS VEVENTs and reports explicit disconnected status when live secrets are absent", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:ics-1",
+      "SUMMARY:School Concert",
+      "DTSTART:20261230T170000Z",
+      "DTEND:20261230T183000Z",
+      "LOCATION:Main Hall",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const parsed = parseIcsEvents(ics);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].externalId).toBe("ics-1");
+    expect(parsed[0].title).toBe("School Concert");
+    expect(parsed[0].location).toBe("Main Hall");
+
+    expect(getProviderCapability("HOME_ASSISTANT", "MOCK").status).toBe("MOCK");
+    expect(getProviderCapability("HOME_ASSISTANT", "LIVE").status).toBe("DISCONNECTED");
+    expect(getProviderCapability("IMMICH", "LIVE").status).toBe("DISCONNECTED");
   });
 });

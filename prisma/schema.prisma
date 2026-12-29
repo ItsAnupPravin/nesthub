@@ -31,6 +31,7 @@ model Household {
   notices     Notice[]
   maintenance MaintenanceItem[]
   expenses    BudgetExpense[]
+  integrations IntegrationConnection[]
   auditLogs   AuditEntry[]
 }
 
@@ -128,6 +129,9 @@ model CalendarEvent {
   rrule       String?  // e.g. DAILY | WEEKLY | MONTHLY
   color       String   @default("#345e49")
   isPrivate   Boolean  @default(false)
+  sourceId    String?
+  externalId  String?
+  readOnly    Boolean  @default(false)
   version     Int      @default(1)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -136,6 +140,7 @@ model CalendarEvent {
   createdBy User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([householdId, startAt, endAt])
+  @@unique([householdId, sourceId, externalId])
 }
 
 model Task {
@@ -384,4 +389,23 @@ model BudgetExpense {
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
 
   @@index([householdId, expenseDate])
+}
+
+model IntegrationConnection {
+  id           String   @id @default(uuid())
+  householdId  String
+  provider     String   // ICS_CALENDAR | GOOGLE_CALENDAR | CALDAV | OUTLOOK | WEATHER | TRANSIT | IMMICH | HOME_ASSISTANT
+  label        String
+  status       String   @default("DISCONNECTED") // CONNECTED | MOCK | DISCONNECTED | ERROR
+  mode         String   @default("MOCK") // LIVE | MOCK
+  configJson   String   @default("{}") // Non-secret config (e.g. ICS URL, city/lat/lon); secrets stay in env
+  syncCursor   String?
+  lastSyncAt   DateTime?
+  lastError    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, provider])
 }
