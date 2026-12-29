@@ -283,46 +283,34 @@ export default function HomePage() {
             ) : null}
           </div>
 
-          <div>
-            <div className="text-6xl sm:text-7xl font-semibold tracking-tight tabular-nums leading-none">
-              {liveTime || "--:--"}
-            </div>
-            <div className="text-lg sm:text-xl text-white/85 mt-2 font-medium">
-              {liveDate}
-            </div>
-          </div>
-        </section>
-
-        {/* Restrained Side Panel: Weather + Next Event + Dinner + Current Scheduled Tasks */}
-        {!ambientOnly ? (
-          <aside className="flex flex-col gap-4">
-            <div className="bg-nest-surface border border-nest-line rounded-[18px] px-5 py-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <CloudSun className="w-6 h-6 text-nest-accent flex-none" />
-                {home?.weather ? (
-                  <div>
-                    <div className="text-base font-semibold leading-tight">
-                      {home.weather.city} · {home.weather.temperatureC}°C
-                    </div>
-                    <div className="text-xs text-nest-muted">
-                      {home.weather.condition}
-                      {home.weather.isSimulated ? " · Simulated" : ""}
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="text-sm font-medium">Weather</div>
-                    <div className="text-xs text-nest-muted">
-                      Not connected ·{" "}
-                      <a href="/integrations" className="underline hover:text-nest-text">
-                        Configure
-                      </a>
-                    </div>
-                  </div>
-                )}
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <div className="text-6xl sm:text-7xl font-semibold tracking-tight tabular-nums leading-none drop-shadow-sm">
+                {liveTime || "--:--"}
+              </div>
+              <div className="text-lg sm:text-xl text-white/90 mt-2 font-medium drop-shadow-sm">
+                {liveDate}
               </div>
             </div>
 
+            {home?.weather ? (
+              <div className="text-right drop-shadow-sm">
+                <div className="flex items-center justify-end gap-2 text-2xl sm:text-3xl font-semibold tabular-nums">
+                  <CloudSun className="w-7 h-7 text-white/90" />
+                  <span>{home.weather.temperatureC}°</span>
+                </div>
+                <div className="text-xs sm:text-sm text-white/80 font-medium mt-0.5">
+                  {home.weather.city} · {home.weather.condition}
+                  {home.weather.isSimulated ? " (Mock)" : ""}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Restrained Side Panel: Next Event + Dinner + Current Scheduled Tasks */}
+        {!ambientOnly ? (
+          <aside className="flex flex-col gap-4">
             <div className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
               <div className="text-xs font-bold uppercase tracking-wider text-nest-muted mb-2 flex items-center gap-2">
                 <CalendarIcon className="w-3.5 h-3.5" />
