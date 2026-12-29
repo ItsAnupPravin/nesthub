@@ -4,8 +4,11 @@ import { expandRecurringOccurrences } from "@/lib/recurrence";
 import { publishHouseholdEvent, subscribeHousehold } from "@/lib/sse";
 import {
   CreateCalendarEventSchema,
+  CreateChoreSchema,
+  CreateExpenseSchema,
   CreateMemberSchema,
   CreateProjectSchema,
+  CreateRecipeSchema,
   CreateTaskSchema,
   SetupSchema,
 } from "@/lib/validation";
@@ -105,5 +108,29 @@ describe("NestHub Phase 1 Foundation", () => {
     expect(occs[0].startAt.toISOString()).toBe("2026-03-22T08:00:00.000Z");
     expect(occs[1].startAt.toISOString()).toBe("2026-03-29T07:00:00.000Z");
     expect(occs[2].startAt.toISOString()).toBe("2026-04-05T07:00:00.000Z");
+  });
+
+  it("validates Phase 3 chore, recipe, and budget schemas", () => {
+    expect(
+      CreateChoreSchema.safeParse({ title: "Empty dishwasher", points: 15, frequency: "DAILY" })
+        .success
+    ).toBe(true);
+
+    expect(
+      CreateRecipeSchema.safeParse({
+        title: "Pasta Pesto",
+        ingredients: ["Pasta", "Pesto", "Parmesan"],
+        servings: 4,
+      }).success
+    ).toBe(true);
+
+    expect(
+      CreateExpenseSchema.safeParse({
+        category: "Groceries",
+        description: "ICA Weekly",
+        amountSek: 850,
+        expenseDate: "2026-12-29",
+      }).success
+    ).toBe(true);
   });
 });

@@ -22,6 +22,15 @@ model Household {
   tasks       Task[]
   projects    Project[]
   photos      Photo[]
+  chores      ChoreDefinition[]
+  rewards     RewardLedger[]
+  routines    Routine[]
+  recipes     Recipe[]
+  mealPlans   MealPlan[]
+  shopping    ShoppingItem[]
+  notices     Notice[]
+  maintenance MaintenanceItem[]
+  expenses    BudgetExpense[]
   auditLogs   AuditEntry[]
 }
 
@@ -40,6 +49,9 @@ model User {
   createdTasks  Task[]         @relation("CreatedTasks")
   createdEvents CalendarEvent[]
   photos        Photo[]
+  chores        ChoreDefinition[]
+  choreLogs     ChoreCompletion[]
+  rewards       RewardLedger[]
   auditLogs     AuditEntry[]
 }
 
@@ -215,4 +227,161 @@ model AuditEntry {
   actor     User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([householdId, createdAt])
+}
+
+model ChoreDefinition {
+  id          String   @id @default(uuid())
+  householdId String
+  assigneeId  String?
+  title       String
+  points      Int      @default(10)
+  frequency   String   @default("DAILY") // DAILY | WEEKLY
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  household   Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  assignee    User?             @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  completions ChoreCompletion[]
+
+  @@index([householdId, active])
+}
+
+model ChoreCompletion {
+  id             String   @id @default(uuid())
+  choreId        String
+  userId         String
+  occurrenceDate String   // YYYY-MM-DD for idempotent completion
+  pointsAwarded  Int
+  createdAt      DateTime @default(now())
+
+  chore ChoreDefinition @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([choreId, occurrenceDate])
+  @@index([userId])
+}
+
+model RewardLedger {
+  id          String   @id @default(uuid())
+  householdId String
+  userId      String
+  delta       Int
+  reason      String
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, userId])
+}
+
+model Routine {
+  id          String   @id @default(uuid())
+  householdId String
+  title       String
+  timeOfDay   String   @default("MORNING") // MORNING | EVENING | CUSTOM
+  stepsJson   String   @default("[]")
+  createdAt   DateTime @default(now())
+
+  household   Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  occurrences RoutineOccurrence[]
+
+  @@index([householdId])
+}
+
+model RoutineOccurrence {
+  id             String   @id @default(uuid())
+  routineId      String
+  occurrenceDate String   // YYYY-MM-DD
+  completed      Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  routine Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+
+  @@unique([routineId, occurrenceDate])
+}
+
+model Recipe {
+  id              String   @id @default(uuid())
+  householdId     String
+  title           String
+  ingredientsJson String   @default("[]") // string[]
+  instructions    String?
+  servings        Int      @default(4)
+  createdAt       DateTime @default(now())
+
+  household Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  mealPlans MealPlan[]
+
+  @@index([householdId])
+}
+
+model MealPlan {
+  id          String   @id @default(uuid())
+  householdId String
+  recipeId    String?
+  mealDate    String   // YYYY-MM-DD
+  slot        String   @default("DINNER") // BREAKFAST | LUNCH | DINNER
+  title       String
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recipe    Recipe?   @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+
+  @@unique([householdId, mealDate, slot])
+}
+
+model ShoppingItem {
+  id          String   @id @default(uuid())
+  householdId String
+  name        String
+  category    String   @default("Groceries")
+  quantity    String   @default("1")
+  checked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, checked])
+}
+
+model Notice {
+  id          String   @id @default(uuid())
+  householdId String
+  title       String
+  body        String
+  pinned      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, pinned])
+}
+
+model MaintenanceItem {
+  id          String   @id @default(uuid())
+  householdId String
+  title       String
+  intervalDays Int     @default(90)
+  nextDueDate String   // YYYY-MM-DD
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, nextDueDate])
+}
+
+model BudgetExpense {
+  id          String   @id @default(uuid())
+  householdId String
+  category    String
+  description String
+  amountSek   Int
+  expenseDate String   // YYYY-MM-DD
+  createdAt   DateTime @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, expenseDate])
 }

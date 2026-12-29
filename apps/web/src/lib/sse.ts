@@ -13,6 +13,7 @@ export interface HouseholdStreamEvent {
     | "project.created"
     | "project.deleted"
     | "member.created"
+    | "daily.updated"
     | "connected";
   householdId: string;
   version: number;

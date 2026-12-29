@@ -16,7 +16,9 @@ export async function GET(req: NextRequest) {
 
   const includePrivate = canViewPrivateRecords(auth);
 
-  const [nextEvent, todayEvents, scheduledTasks, ambientPhotos] = await Promise.all([
+  const todayIso = now.toISOString().slice(0, 10);
+
+  const [nextEvent, todayEvents, scheduledTasks, ambientPhotos, tonightDinner] = await Promise.all([
     prisma.calendarEvent.findFirst({
       where: {
         householdId: auth.householdId,
@@ -64,6 +66,13 @@ export async function GET(req: NextRequest) {
       select: { id: true, title: true },
       take: 25,
     }),
+    prisma.mealPlan.findFirst({
+      where: {
+        householdId: auth.householdId,
+        mealDate: todayIso,
+        slot: "DINNER",
+      },
+    }),
   ]);
 
   return NextResponse.json({
@@ -76,6 +85,7 @@ export async function GET(req: NextRequest) {
     todayEvents,
     todayTasks: scheduledTasks,
     photos: ambientPhotos,
+    tonightDinner,
     serverTime: now.toISOString(),
   });
 }

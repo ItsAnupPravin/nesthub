@@ -89,3 +89,59 @@ export const CreateMemberSchema = z.object({
   role: z.enum(["ADMIN", "ADULT", "CHILD"]).default("ADULT"),
   avatarColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#345e49"),
 });
+
+export const CreateChoreSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  points: z.number().int().min(1).max(500).default(10),
+  frequency: z.enum(["DAILY", "WEEKLY"]).default("DAILY"),
+  assigneeId: z.string().uuid().nullable().optional(),
+});
+
+export const CompleteChoreSchema = z.object({
+  occurrenceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const CreateRoutineSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  timeOfDay: z.enum(["MORNING", "EVENING", "CUSTOM"]).default("MORNING"),
+  steps: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
+});
+
+export const CreateRecipeSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  ingredients: z.array(z.string().trim().min(1).max(120)).min(1).max(40),
+  servings: z.number().int().min(1).max(20).default(4),
+});
+
+export const UpsertMealSchema = z.object({
+  mealDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slot: z.enum(["BREAKFAST", "LUNCH", "DINNER"]).default("DINNER"),
+  title: z.string().trim().min(1).max(120),
+  recipeId: z.string().uuid().nullable().optional(),
+});
+
+export const CreateShoppingItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  category: z.string().trim().min(1).max(60).default("Groceries"),
+  quantity: z.string().trim().min(1).max(40).default("1"),
+});
+
+export const CreateNoticeSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(2000),
+  pinned: z.boolean().default(false),
+});
+
+export const CreateMaintenanceSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  intervalDays: z.number().int().min(1).max(3650).default(90),
+  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const CreateExpenseSchema = z.object({
+  category: z.string().trim().min(1).max(60),
+  description: z.string().trim().min(1).max(160),
+  amountSek: z.number().int().min(1).max(10_000_000),
+  expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});

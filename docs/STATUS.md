@@ -9,7 +9,7 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 | 0 | Repo, toolchain, ADR 0001, F01–F22 tracker, prototype check | Verified | `feature/foundation` synced with `main`; ADR 0001 added; prototype checks pass |
 | 1 | Next.js/TS/Tailwind, SQLite/Prisma WAL, auth/household, REST + SSE, tests | Implemented (local) | Next.js 15 App Router, Prisma/SQLite WAL, Zod REST + SSE, Vitest unit tests, build passing |
 | 2 | Ambient photo/clock, Calendar, Tasks/Backlog/Plan, Household profiles | Implemented (local) | Ambient slideshow, Day/Week/Month/Agenda calendar, Projects Kanban, Member profiles |
-| 3 | Chores/rewards, routines, shopping, meals/recipes, notes, maintenance, budget | Not started | — |
+| 3 | Chores/rewards, routines, shopping, meals/recipes, notes, maintenance, budget | Implemented (local) | Chores idempotence, Routines, Meals/Recipes -> Shopping, Noticeboard, Maintenance, Private Budget |
 | 4 | Integration framework (Google/ICS/CalDAV, weather, Immich, Home Assistant) | Not started | — |
 | 5 | PWA offline, Android/Portal 2 probe & client, Linux desktop, kiosk/night mode | Not started | — |
 | 6 | Fitness/Health Connect, Ollama assistant, automations, widgets/notifications | Not started | — |
@@ -23,16 +23,16 @@ Status values: `Not started` | `In progress` | `Implemented (local)` | `Verified
 | F03 | Calendar | Implemented (local) | Unit tests | Day/Week/Month/Agenda + scheduled tasks; external adapters Phase 4 |
 | F04 | Tasks and backlog | Implemented (local) | Unit tests | Backlog, schedule/unschedule, completion sync via SSE |
 | F05 | Projects | Implemented (local) | Unit tests | Projects & Kanban board sharing same Task record |
-| F06 | Chores and rewards | Not started | — | — |
-| F07 | Routines and habits | Not started | — | — |
-| F08 | Meals and recipes | Not started | — | — |
-| F09 | Shopping | Not started | — | — |
+| F06 | Chores and rewards | Implemented (local) | Build verified | Idempotent daily completion & RewardLedger |
+| F07 | Routines and habits | Implemented (local) | Build verified | Morning/Evening routines & daily completion |
+| F08 | Meals and recipes | Implemented (local) | Build verified | Meal calendar, recipes, & shopping list generation |
+| F09 | Shopping | Implemented (local) | Build verified | Shared list, check/clear, SSE sync |
 | F10 | Memories | Implemented (local) | Build verified | Local album upload/delete/serve; Immich adapter pending Phase 4 |
 | F11 | Weather/transport | Not started | — | Provider adapters pending Phase 4 |
 | F12 | Family fitness | Not started | — | Health Connect pending Phase 6 |
-| F13 | Noticeboard and family coordination | Not started | — | — |
-| F14 | Household maintenance | Not started | — | — |
-| F15 | Household budget | Not started | — | — |
+| F13 | Noticeboard and family coordination | Implemented (local) | Build verified | Pinned notices & household sharing |
+| F14 | Household maintenance | Implemented (local) | Build verified | Due-date maintenance items |
+| F15 | Household budget | Implemented (local) | Unit tests | Private by default (Adult/Admin only; 403 for Child/Display) |
 | F16 | Smart home | Not started | — | Home Assistant pending Phase 4 |
 | F17 | Optional AI assistant | Not started | — | Ollama optional pending Phase 6 |
 | F18 | Automations | Not started | — | — |
