@@ -67,6 +67,7 @@ export default function HomePage() {
   const [liveDate, setLiveDate] = useState("");
   const [ambientOnly, setAmbientOnly] = useState(false);
   const [nightMode, setNightMode] = useState(false);
+  const [showControls, setShowControls] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
 
@@ -195,7 +196,8 @@ export default function HomePage() {
       >
         {/* Dominant Ambient Photo / Frame Surface */}
         <section
-          className={`relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center transition-all duration-300 ${
+          onClick={() => setShowControls((s) => !s)}
+          className={`relative min-h-[420px] sm:min-h-[500px] rounded-[20px] overflow-hidden p-7 sm:p-9 flex flex-col justify-between text-white shadow-md bg-cover bg-center cursor-pointer transition-all duration-300 ${
             nightMode ? "brightness-50 contrast-75" : ""
           }`}
           style={
@@ -209,11 +211,8 @@ export default function HomePage() {
                 }
           }
         >
-          <div className="flex justify-between items-start gap-2">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-sm text-xs font-semibold tracking-wide">
-                {activePhoto ? activePhoto.title : "Ambient Frame"}
-              </span>
+          <div className="flex justify-between items-start gap-2 min-h-[42px]">
+            <div>
               {!sseConnected ? (
                 <span className="px-2.5 py-1 rounded-full bg-amber-500/80 text-black text-xs font-semibold flex items-center gap-1">
                   <WifiOff className="w-3.5 h-3.5" />
@@ -222,48 +221,53 @@ export default function HomePage() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setNightMode((n) => !n)}
-                className={`min-h-[42px] px-3 rounded-xl backdrop-blur-sm text-xs font-semibold flex items-center gap-1.5 ${
-                  nightMode ? "bg-indigo-950/80 text-indigo-200" : "bg-black/35 hover:bg-black/50"
-                }`}
-                aria-pressed={nightMode}
-                title="Dim ambient display for night"
+            {showControls ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2 transition-opacity duration-200"
               >
-                <MoonStar className="w-4 h-4" />
-                <span className="hidden sm:inline">{nightMode ? "Night on" : "Night"}</span>
-              </button>
-              {photos.length > 1 ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSlideshowPaused((p) => !p)}
-                    className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
-                    aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
-                  >
-                    {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
-                    className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
-                    aria-label="Next photo"
-                  >
-                    <SkipForward className="w-4 h-4" />
-                  </button>
-                </>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setAmbientOnly((v) => !v)}
-                className="min-h-[42px] px-3.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center gap-2"
-              >
-                <Maximize2 className="w-4 h-4" />
-                <span>{ambientOnly ? "Show panel" : "Focus frame"}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setNightMode((n) => !n)}
+                  className={`min-h-[42px] px-3 rounded-xl backdrop-blur-sm text-xs font-semibold flex items-center gap-1.5 ${
+                    nightMode ? "bg-indigo-950/80 text-indigo-200" : "bg-black/35 hover:bg-black/50"
+                  }`}
+                  aria-pressed={nightMode}
+                  title="Dim ambient display for night"
+                >
+                  <MoonStar className="w-4 h-4" />
+                  <span className="hidden sm:inline">{nightMode ? "Night on" : "Night"}</span>
+                </button>
+                {photos.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSlideshowPaused((p) => !p)}
+                      className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
+                      aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
+                    >
+                      {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
+                      className="min-h-[42px] min-w-[42px] px-3 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
+                      aria-label="Next photo"
+                    >
+                      <SkipForward className="w-4 h-4" />
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setAmbientOnly((v) => !v)}
+                  className="min-h-[42px] px-3.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-sm text-xs font-semibold flex items-center gap-2"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                  <span>{ambientOnly ? "Show panel" : "Focus frame"}</span>
+                </button>
+              </div>
+            ) : null}
           </div>
 
           <div>
