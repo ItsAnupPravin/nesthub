@@ -163,6 +163,35 @@ export default function CalendarPage() {
     loadCalendar();
   }
 
+  async function shiftItemByDays(kind: "event" | "task", id: string, deltaDays: number) {
+    if (kind === "event") {
+      const ev = events.find((e) => e.id === id);
+      if (!ev) return;
+      const newStart = new Date(new Date(ev.startAt).getTime() + deltaDays * 86400_000);
+      const newEnd = new Date(new Date(ev.endAt).getTime() + deltaDays * 86400_000);
+      await fetch(`/api/v1/calendar/${ev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startAt: newStart.toISOString(), endAt: newEnd.toISOString() }),
+      });
+      loadCalendar();
+    } else {
+      const task = scheduledTasks.find((t) => t.id === id);
+      if (!task?.schedule) return;
+      const newSched = new Date(new Date(task.schedule.scheduledAt).getTime() + deltaDays * 86400_000);
+      await fetch(`/api/v1/tasks/${task.id}/schedule`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduledAt: newSched.toISOString(),
+          durationMin: task.schedule.durationMin,
+          timezone: household.timezone,
+        }),
+      });
+      loadCalendar();
+    }
+  }
+
   async function handleDropOnDay(targetDay: Date) {
     const item = dragItem;
     setDragItem(null);
@@ -513,7 +542,23 @@ export default function CalendarPage() {
                               : "hover:brightness-95"
                           }`}
                         >
-                          <span className="truncate">{ev.title}</span>
+                          <span className="truncate flex-1">{ev.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => shiftItemByDays("event", ev.id, -1)}
+                            className="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[10px]"
+                            title="Move 1 day earlier"
+                          >
+                            ‹
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => shiftItemByDays("event", ev.id, 1)}
+                            className="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[10px]"
+                            title="Move 1 day later"
+                          >
+                            ›
+                          </button>
                           <button
                             type="button"
                             onClick={() => deleteEvent(ev.id)}
