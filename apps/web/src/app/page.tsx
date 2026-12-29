@@ -5,6 +5,7 @@ import {
   Check,
   Calendar as CalendarIcon,
   Clock,
+  CloudSun,
   Maximize2,
   MoonStar,
   Pause,
@@ -46,6 +47,12 @@ interface HomeData {
   todayTasks: HomeTask[];
   photos: HomePhoto[];
   tonightDinner?: { id: string; title: string } | null;
+  weather?: {
+    city: string;
+    temperatureC: number;
+    condition: string;
+    isSimulated: boolean;
+  } | null;
   serverTime: string;
 }
 
@@ -286,9 +293,36 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Restrained Side Panel: Next Event + Dinner + Current Scheduled Tasks */}
+        {/* Restrained Side Panel: Weather + Next Event + Dinner + Current Scheduled Tasks */}
         {!ambientOnly ? (
           <aside className="flex flex-col gap-4">
+            <div className="bg-nest-surface border border-nest-line rounded-[18px] px-5 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <CloudSun className="w-6 h-6 text-nest-accent flex-none" />
+                {home?.weather ? (
+                  <div>
+                    <div className="text-base font-semibold leading-tight">
+                      {home.weather.city} · {home.weather.temperatureC}°C
+                    </div>
+                    <div className="text-xs text-nest-muted">
+                      {home.weather.condition}
+                      {home.weather.isSimulated ? " · Simulated" : ""}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-sm font-medium">Weather</div>
+                    <div className="text-xs text-nest-muted">
+                      Not connected ·{" "}
+                      <a href="/integrations" className="underline hover:text-nest-text">
+                        Configure
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
               <div className="text-xs font-bold uppercase tracking-wider text-nest-muted mb-2 flex items-center gap-2">
                 <CalendarIcon className="w-3.5 h-3.5" />
