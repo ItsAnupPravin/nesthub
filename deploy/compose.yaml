@@ -1,0 +1,29 @@
+services:
+  nesthub:
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile
+    container_name: nesthub
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: "file:/app/data/nesthub.db"
+      NODE_ENV: "production"
+    volumes:
+      # Use :Z for Fedora SELinux enforcing hosts when using bind mounts,
+      # or keep named volumes managed by Podman/Docker.
+      - nesthub_data:/app/data:Z
+      - nesthub_uploads:/app/uploads:Z
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  nesthub_data:
+  nesthub_uploads:
