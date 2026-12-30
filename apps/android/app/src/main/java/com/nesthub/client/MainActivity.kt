@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 
 /**
@@ -51,6 +52,8 @@ class MainActivity : AppCompatActivity() {
         val savedUrl = prefs.getString("server_url", DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
         urlInput.setText(savedUrl)
 
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -87,6 +90,16 @@ class MainActivity : AppCompatActivity() {
             loadNestHub(url)
         }
 
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
+
         loadNestHub(savedUrl)
     }
 
@@ -117,6 +130,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "http://192.168.1.100:3000"
+        const val DEFAULT_SERVER_URL = "http://192.168.0.8:3000"
     }
 }

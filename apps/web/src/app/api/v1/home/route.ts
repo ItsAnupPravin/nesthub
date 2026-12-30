@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canViewPrivateRecords, getAuthContext } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getMockWeatherSnapshot } from "@/lib/integrations";
 
 export async function GET(req: NextRequest) {
   const auth = await getAuthContext(req);
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 
   const todayIso = now.toISOString().slice(0, 10);
 
-  const [nextEvent, todayEvents, scheduledTasks, ambientPhotos, tonightDinner] = await Promise.all([
+  const [nextEvent, todayEvents, scheduledTasks, ambientPhotos, tonightDinner, weatherConn] = await Promise.all([
     prisma.calendarEvent.findFirst({
       where: {
         householdId: auth.householdId,
@@ -73,7 +74,15 @@ export async function GET(req: NextRequest) {
         slot: "DINNER",
       },
     }),
+    prisma.integrationConnection.findFirst({
+      where: { householdId: auth.householdId, provider: "WEATHER" },
+    }),
   ]);
+
+  const weather =
+    weatherConn?.mode === "MOCK"
+      ? getMockWeatherSnapshot("Stockholm")
+      : null;
 
   return NextResponse.json({
     household: {
@@ -86,6 +95,7 @@ export async function GET(req: NextRequest) {
     todayTasks: scheduledTasks,
     photos: ambientPhotos,
     tonightDinner,
+    weather,
     serverTime: now.toISOString(),
   });
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "nesthub-shell-v1";
+const CACHE_NAME = "nesthub-shell-v2";
 const SHELL_URLS = ["/", "/calendar", "/plan", "/chores", "/meals", "/household", "/integrations", "/photos", "/family", "/devices", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

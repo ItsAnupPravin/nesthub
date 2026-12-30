@@ -70,6 +70,8 @@ export default function CalendarPage() {
   const [location, setLocation] = useState("");
   const [rrule, setRrule] = useState<"" | "DAILY" | "WEEKLY" | "MONTHLY">("");
   const [error, setError] = useState<string | null>(null);
+  const [dragItem, setDragItem] = useState<{ kind: "event" | "task"; id: string } | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<string | null>(null);
 
   const loadCalendar = useCallback(async () => {
     const meRes = await fetch("/api/v1/auth/me");
@@ -159,6 +161,79 @@ export default function CalendarPage() {
       body: JSON.stringify({ status: task.status === "DONE" ? "TODO" : "DONE" }),
     });
     loadCalendar();
+  }
+
+  async function shiftItemByDays(kind: "event" | "task", id: string, deltaDays: number) {
+    if (kind === "event") {
+      const ev = events.find((e) => e.id === id);
+      if (!ev) return;
+      const newStart = new Date(new Date(ev.startAt).getTime() + deltaDays * 86400_000);
+      const newEnd = new Date(new Date(ev.endAt).getTime() + deltaDays * 86400_000);
+      await fetch(`/api/v1/calendar/${ev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startAt: newStart.toISOString(), endAt: newEnd.toISOString() }),
+      });
+      loadCalendar();
+    } else {
+      const task = scheduledTasks.find((t) => t.id === id);
+      if (!task?.schedule) return;
+      const newSched = new Date(new Date(task.schedule.scheduledAt).getTime() + deltaDays * 86400_000);
+      await fetch(`/api/v1/tasks/${task.id}/schedule`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduledAt: newSched.toISOString(),
+          durationMin: task.schedule.durationMin,
+          timezone: household.timezone,
+        }),
+      });
+      loadCalendar();
+    }
+  }
+
+  async function handleDropOnDay(targetDay: Date) {
+    const item = dragItem;
+    setDragItem(null);
+    setDragOverDay(null);
+    if (!item) return;
+
+    if (item.kind === "event") {
+      const ev = events.find((e) => e.id === item.id);
+      if (!ev) return;
+      const oldStart = new Date(ev.startAt);
+      const durationMs = new Date(ev.endAt).getTime() - oldStart.getTime();
+      const newStart = new Date(targetDay);
+      newStart.setHours(oldStart.getHours(), oldStart.getMinutes(), 0, 0);
+      const newEnd = new Date(newStart.getTime() + Math.max(0, durationMs));
+
+      await fetch(`/api/v1/calendar/${ev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startAt: newStart.toISOString(),
+          endAt: newEnd.toISOString(),
+        }),
+      });
+      loadCalendar();
+    } else if (item.kind === "task") {
+      const task = scheduledTasks.find((t) => t.id === item.id);
+      if (!task?.schedule) return;
+      const oldSched = new Date(task.schedule.scheduledAt);
+      const newSched = new Date(targetDay);
+      newSched.setHours(oldSched.getHours(), oldSched.getMinutes(), 0, 0);
+
+      await fetch(`/api/v1/tasks/${task.id}/schedule`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduledAt: newSched.toISOString(),
+          durationMin: task.schedule.durationMin,
+          timezone: household.timezone,
+        }),
+      });
+      loadCalendar();
+    }
   }
 
   const weekDays = useMemo(() => {
@@ -424,10 +499,18 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={key}
-                    className={`rounded-2xl border p-3 min-h-[140px] flex flex-col gap-2 ${
-                      isToday
-                        ? "bg-nest-green/40 border-nest-accent"
-                        : "bg-nest-surface border-nest-line"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverDay(key);
+                    }}
+                    onDragLeave={() => setDragOverDay(null)}
+                    onDrop={() => handleDropOnDay(day)}
+                    className={`rounded-2xl border p-3 min-h-[140px] flex flex-col gap-2 transition-all duration-200 ${
+                      dragOverDay === key
+                        ? "bg-nest-green/60 border-nest-accent scale-[1.02] shadow-md"
+                        : isToday
+                          ? "bg-nest-green/40 border-nest-accent"
+                          : "bg-nest-surface border-nest-line"
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs font-semibold">
@@ -447,9 +530,35 @@ export default function CalendarPage() {
                       {dayEvents.map((ev) => (
                         <div
                           key={ev.id}
-                          className="p-2 rounded-lg bg-nest-blue text-xs font-medium flex items-center justify-between gap-1"
+                          draggable
+                          onDragStart={() => setDragItem({ kind: "event", id: ev.id })}
+                          onDragEnd={() => {
+                            setDragItem(null);
+                            setDragOverDay(null);
+                          }}
+                          className={`p-2 rounded-lg bg-nest-blue text-xs font-medium flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing transition-all duration-150 ${
+                            dragItem?.kind === "event" && dragItem.id === ev.id
+                              ? "opacity-65 scale-[1.03] shadow-md"
+                              : "hover:brightness-95"
+                          }`}
                         >
-                          <span className="truncate">{ev.title}</span>
+                          <span className="truncate flex-1">{ev.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => shiftItemByDays("event", ev.id, -1)}
+                            className="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[10px]"
+                            title="Move 1 day earlier"
+                          >
+                            ‹
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => shiftItemByDays("event", ev.id, 1)}
+                            className="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[10px]"
+                            title="Move 1 day later"
+                          >
+                            ›
+                          </button>
                           <button
                             type="button"
                             onClick={() => deleteEvent(ev.id)}
@@ -464,9 +573,19 @@ export default function CalendarPage() {
                         <button
                           key={t.id}
                           type="button"
+                          draggable
+                          onDragStart={() => setDragItem({ kind: "task", id: t.id })}
+                          onDragEnd={() => {
+                            setDragItem(null);
+                            setDragOverDay(null);
+                          }}
                           onClick={() => toggleTask(t)}
-                          className={`w-full text-left p-2 rounded-lg border border-dashed border-nest-accent/50 bg-nest-paper text-xs flex items-center gap-1.5 ${
+                          className={`w-full text-left p-2 rounded-lg border border-dashed border-nest-accent/50 bg-nest-paper text-xs flex items-center gap-1.5 cursor-grab active:cursor-grabbing transition-all duration-150 ${
                             t.status === "DONE" ? "line-through opacity-60" : ""
+                          } ${
+                            dragItem?.kind === "task" && dragItem.id === t.id
+                              ? "opacity-65 scale-[1.03] shadow-md"
+                              : "hover:bg-nest-green/30"
                           }`}
                         >
                           <Check className="w-3 h-3 flex-none" />

@@ -14,7 +14,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="darkmode">
+    <html lang="en">
       <body className="antialiased selection:bg-nest-green selection:text-nest-accent">
         <PwaRegistrar />
         {children}
