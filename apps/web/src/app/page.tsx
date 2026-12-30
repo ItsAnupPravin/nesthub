@@ -1,18 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Award,
   Calendar as CalendarIcon,
   Check,
+  CheckSquare,
   Clock,
   CloudSun,
+  Home as HomeIcon,
   Image as ImageIcon,
-  Maximize2,
+  ListChecks,
+  LogOut,
+  Menu,
+  MoonStar,
   Pause,
+  PenTool,
   Play,
+  Settings,
   SkipForward,
+  UtensilsCrossed,
+  X,
 } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { Whiteboard } from "@/components/Whiteboard";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
@@ -69,7 +79,16 @@ interface AuthState {
   displayName?: string;
 }
 
-type SidePane = "tasks" | "lists" | "whiteboard";
+const NAV_LINKS = [
+  { href: "/", label: "Wall Display", icon: HomeIcon },
+  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
+  { href: "/plan", label: "Tasks & Plan", icon: CheckSquare },
+  { href: "/chores", label: "Rewards", icon: Award },
+  { href: "/meals", label: "Meals", icon: UtensilsCrossed },
+  { href: "/photos", label: "Photos", icon: ImageIcon },
+  { href: "/household", label: "Lists & Notes", icon: ListChecks },
+  { href: "/admin", label: "Settings", icon: Settings },
+];
 
 export default function HomePage() {
   const [auth, setAuth] = useState<AuthState>({
@@ -80,9 +99,9 @@ export default function HomePage() {
   const [home, setHome] = useState<HomeData | null>(null);
   const [shopping, setShopping] = useState<ShoppingItem[]>([]);
   const [newShopItem, setNewShopItem] = useState("");
-  const [sidePane, setSidePane] = useState<SidePane>("tasks");
-  const [ambientOnly, setAmbientOnly] = useState(false);
-  const [showControls, setShowControls] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"none" | "lists" | "whiteboard">("none");
+  const [sleepMode, setSleepMode] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
   const [liveTime, setLiveTime] = useState("");
@@ -132,15 +151,9 @@ export default function HomePage() {
     if (slideshowPaused || photos.length <= 1) return;
     const id = setInterval(() => {
       setPhotoIdx((i) => (i + 1) % photos.length);
-    }, 15000);
+    }, 20000);
     return () => clearInterval(id);
   }, [slideshowPaused, photos.length]);
-
-  useEffect(() => {
-    if (!showControls) return;
-    const id = setTimeout(() => setShowControls(false), 5000);
-    return () => clearTimeout(id);
-  }, [showControls, slideshowPaused, photoIdx, ambientOnly]);
 
   const tz = home?.household.timezone ?? "Europe/Stockholm";
   useEffect(() => {
@@ -212,7 +225,7 @@ export default function HomePage() {
 
   if (!auth.checked) {
     return (
-      <div className="min-h-screen bg-nest-bg grid place-items-center text-nest-muted">
+      <div className="min-h-screen bg-slate-950 grid place-items-center text-white/70">
         Loading NestHub...
       </div>
     );
@@ -233,267 +246,308 @@ export default function HomePage() {
   const nowMs = Date.now();
 
   return (
-    <AppShell
-      householdName={home?.household.name}
-      timezone={tz}
-      userName={auth.displayName}
-      sseConnected={sseConnected}
-      onLogout={handleLogout}
-    >
-      <div
-        className={`grid gap-5 ${
-          ambientOnly ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-[1.55fr_1fr]"
-        }`}
-      >
-        {/* Left: Ambient Photo Frame + Today's Schedule */}
-        <div className="flex flex-col gap-5">
-          <section
-            onClick={() => setShowControls((s) => !s)}
-            className="relative min-h-[340px] sm:min-h-[420px] rounded-[20px] overflow-hidden p-7 sm:p-8 flex flex-col justify-between text-white shadow-sm bg-cover bg-center cursor-pointer"
-            style={
-              activePhoto
-                ? {
-                    backgroundImage: `linear-gradient(transparent 42%, rgba(15, 23, 42, 0.78)), url(/api/v1/photos/${activePhoto.id}/file)`,
-                  }
-                : {
-                    background:
-                      "linear-gradient(135deg, #0f766e 0%, #115e59 50%, #0f172a 100%)",
-                  }
+    <div
+      className="relative min-h-screen w-full overflow-hidden text-white bg-cover bg-center flex flex-col justify-between p-5 sm:p-8 lg:p-10 select-none"
+      style={
+        activePhoto
+          ? {
+              backgroundImage: `linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.15) 45%, rgba(15, 23, 42, 0.72) 100%), url(/api/v1/photos/${activePhoto.id}/file)`,
             }
-          >
-            <div className="flex justify-end items-start min-h-[42px]">
-              {showControls ? (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="flex items-center gap-2"
-                >
-                  {photos.length > 1 ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setSlideshowPaused((p) => !p)}
-                        className="min-h-[40px] min-w-[40px] px-3 rounded-xl bg-black/40 hover:bg-black/60 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
-                        aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
-                      >
-                        {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
-                        className="min-h-[40px] min-w-[40px] px-3 rounded-xl bg-black/40 hover:bg-black/60 backdrop-blur-sm text-xs font-semibold flex items-center justify-center"
-                        aria-label="Next photo"
-                      >
-                        <SkipForward className="w-4 h-4" />
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setAmbientOnly((v) => !v)}
-                    className="min-h-[40px] px-3.5 rounded-xl bg-black/40 hover:bg-black/60 backdrop-blur-sm text-xs font-semibold flex items-center gap-2"
-                  >
-                    <Maximize2 className="w-4 h-4" />
-                    <span>{ambientOnly ? "Show panes" : "Fullscreen"}</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <div className="text-5xl sm:text-7xl font-semibold tracking-tight tabular-nums leading-none drop-shadow-sm">
-                  {liveTime || "--:--"}
-                </div>
-                <div className="text-base sm:text-xl text-white/90 mt-2 font-medium drop-shadow-sm">
-                  {liveDate}
-                </div>
-              </div>
-
-              {home?.weather ? (
-                <div className="text-right drop-shadow-sm">
-                  <div className="flex items-center justify-end gap-2 text-2xl sm:text-3xl font-semibold tabular-nums">
-                    <CloudSun className="w-7 h-7 text-white/90" />
-                    <span>{home.weather.temperatureC}°</span>
-                  </div>
-                  <div className="text-xs sm:text-sm text-white/85 font-medium mt-0.5">
-                    {home.weather.city} · {home.weather.condition}
-                    {home.weather.isSimulated ? " (Mock)" : ""}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </section>
-
-          {/* Today's Schedule Strip (dims past events) */}
-          {!ambientOnly ? (
-            <section className="bg-nest-surface border border-nest-line rounded-[18px] p-5">
-              <div className="flex items-center justify-between mb-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-nest-muted flex items-center gap-2">
-                  <CalendarIcon className="w-3.5 h-3.5" />
-                  <span>Today&apos;s Schedule</span>
-                </div>
-                {home?.tonightDinner ? (
-                  <span className="text-xs text-nest-muted">
-                    Dinner: <strong className="text-nest-text">{home.tonightDinner.title}</strong>
-                  </span>
-                ) : null}
-              </div>
-
-              {home?.todayEvents && home.todayEvents.length > 0 ? (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {home.todayEvents.map((ev) => {
-                    const isPast = new Date(ev.endAt).getTime() < nowMs;
-                    return (
-                      <div
-                        key={ev.id}
-                        className={`p-3 rounded-xl bg-nest-blue/40 border border-nest-line flex items-center justify-between gap-2 ${
-                          isPast ? "opacity-50" : ""
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-sm truncate">{ev.title}</div>
-                          <div className="text-xs text-nest-muted flex items-center gap-1.5">
-                            <Clock className="w-3 h-3" />
-                            <span>
-                              {ev.allDay
-                                ? "All day"
-                                : `${formatTime(ev.startAt)} – ${formatTime(ev.endAt)}`}
-                            </span>
-                            {ev.location ? <span>· {ev.location}</span> : null}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-sm text-nest-muted">No events scheduled for today.</p>
-              )}
-            </section>
-          ) : null}
+          : {
+              background:
+                "radial-gradient(circle at 20% 20%, #1e3a3a 0%, #0f172a 60%, #020617 100%)",
+            }
+      }
+    >
+      {/* Top Row: DAKboard-style Clock/Date (Left) + Weather & Controls (Right) */}
+      <header className="flex flex-wrap items-start justify-between gap-4 z-10">
+        <div>
+          <div className="text-6xl sm:text-8xl font-light tracking-tight tabular-nums leading-none drop-shadow-md">
+            {liveTime || "--:--"}
+          </div>
+          <div className="text-lg sm:text-2xl text-white/90 font-normal mt-2 drop-shadow">
+            {liveDate}
+          </div>
+          <div className="mt-2 inline-flex items-center gap-2 text-xs text-white/75">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                sseConnected ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            />
+            <span>{home?.household.name ?? "NestHub"}</span>
+          </div>
         </div>
 
-        {/* Right: Multi-Pane Switcher (Tasks / Lists / Whiteboard) */}
-        {!ambientOnly ? (
-          <aside className="flex flex-col gap-4">
-            <div className="inline-flex bg-nest-surface border border-nest-line p-1 rounded-xl gap-1">
-              {(
-                [
-                  ["tasks", "Tasks"],
-                  ["lists", "Lists"],
-                  ["whiteboard", "Whiteboard"],
-                ] as const
-              ).map(([key, label]) => (
+        <div className="flex flex-col items-end gap-3">
+          {home?.weather ? (
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/15">
+              <CloudSun className="w-8 h-8 text-amber-300" />
+              <div className="text-right">
+                <div className="text-2xl sm:text-3xl font-light tabular-nums leading-none">
+                  {home.weather.temperatureC}°
+                </div>
+                <div className="text-xs text-white/80 mt-0.5">
+                  {home.weather.city} · {home.weather.condition}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Discreet Floating Action Pill */}
+          <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-black/35 backdrop-blur-md border border-white/15">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((m) => !m)}
+              className="min-h-[38px] px-3 rounded-xl hover:bg-white/15 text-xs font-medium flex items-center gap-1.5"
+              title="Open NestHub Menu"
+            >
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawer((d) => (d === "lists" ? "none" : "lists"))}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 ${
+                drawer === "lists" ? "bg-white/25" : "hover:bg-white/15"
+              }`}
+              title="Quick Lists"
+            >
+              <ListChecks className="w-4 h-4" />
+              <span className="hidden sm:inline">Lists</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawer((d) => (d === "whiteboard" ? "none" : "whiteboard"))}
+              className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 ${
+                drawer === "whiteboard" ? "bg-white/25" : "hover:bg-white/15"
+              }`}
+              title="Whiteboard"
+            >
+              <PenTool className="w-4 h-4" />
+              <span className="hidden sm:inline">Board</span>
+            </button>
+            {photos.length > 1 ? (
+              <>
                 <button
-                  key={key}
                   type="button"
-                  onClick={() => setSidePane(key)}
-                  className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
-                    sidePane === key
-                      ? "bg-nest-accent text-white shadow-sm"
-                      : "text-nest-muted hover:text-nest-text"
-                  }`}
+                  onClick={() => setSlideshowPaused((p) => !p)}
+                  className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+                  aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
                 >
-                  {label}
+                  {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
+                  className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+                  aria-label="Next photo"
+                >
+                  <SkipForward className="w-4 h-4" />
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setSleepMode(true)}
+              className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+              title="Sleep Mode"
+            >
+              <MoonStar className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Bottom Row: Translucent DAKboard-style Agenda & Tasks Widgets */}
+      <section className="grid gap-4 lg:grid-cols-2 z-10 mt-auto pt-6">
+        {/* Upcoming Events Glass Card */}
+        <div className="rounded-2xl bg-black/35 backdrop-blur-md border border-white/15 p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-xs font-semibold uppercase tracking-widest text-white/70 flex items-center gap-2">
+              <CalendarIcon className="w-3.5 h-3.5" />
+              <span>Today&apos;s Agenda</span>
+            </div>
+            {home?.tonightDinner ? (
+              <span className="text-xs text-white/80">
+                Dinner: <strong>{home.tonightDinner.title}</strong>
+              </span>
+            ) : null}
+          </div>
+
+          {home?.todayEvents && home.todayEvents.length > 0 ? (
+            <ul className="space-y-2">
+              {home.todayEvents.slice(0, 4).map((ev) => {
+                const isPast = new Date(ev.endAt).getTime() < nowMs;
+                return (
+                  <li
+                    key={ev.id}
+                    className={`flex items-center justify-between gap-3 py-1.5 border-b border-white/10 last:border-0 ${
+                      isPast ? "opacity-50" : ""
+                    }`}
+                  >
+                    <span className="font-medium text-sm truncate">{ev.title}</span>
+                    <span className="text-xs text-white/75 flex items-center gap-1 flex-none">
+                      <Clock className="w-3 h-3" />
+                      {ev.allDay
+                        ? "All day"
+                        : `${formatTime(ev.startAt)} – ${formatTime(ev.endAt)}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-white/70">No events scheduled for today.</p>
+          )}
+        </div>
+
+        {/* Today's Tasks Glass Card */}
+        <div className="rounded-2xl bg-black/35 backdrop-blur-md border border-white/15 p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-xs font-semibold uppercase tracking-widest text-white/70 flex items-center gap-2">
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>Today&apos;s Tasks</span>
+            </div>
+            <span className="text-xs text-white/70">
+              {home?.todayTasks.filter((t) => t.status !== "DONE").length ?? 0} remaining
+            </span>
+          </div>
+
+          {home?.todayTasks && home.todayTasks.length > 0 ? (
+            <ul className="space-y-2">
+              {home.todayTasks.slice(0, 5).map((task) => {
+                const done = task.status === "DONE";
+                return (
+                  <li key={task.id} className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task)}
+                      aria-label={`Mark ${task.title} as ${done ? "todo" : "done"}`}
+                      className={`w-7 h-7 rounded-lg border flex-none grid place-items-center transition-colors ${
+                        done
+                          ? "bg-emerald-500 border-emerald-400 text-white"
+                          : "border-white/35 bg-white/10 hover:bg-white/20"
+                      }`}
+                    >
+                      {done ? <Check className="w-4 h-4" /> : null}
+                    </button>
+                    <span
+                      className={`text-sm truncate flex-1 ${
+                        done ? "line-through text-white/50" : "text-white"
+                      }`}
+                    >
+                      {task.title}
+                    </span>
+                    {task.schedule ? (
+                      <span className="text-xs text-white/65 flex-none">
+                        {formatTime(task.schedule.scheduledAt)}
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-white/70">Nothing scheduled for today.</p>
+          )}
+        </div>
+      </section>
+
+      {/* Slide-out Navigation Menu */}
+      {menuOpen ? (
+        <div
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex justify-end"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-72 max-w-full bg-slate-900/95 border-l border-white/15 p-5 flex flex-col gap-2 text-white"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <span className="font-bold text-lg">NestHub</span>
+              <button type="button" onClick={() => setMenuOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-1 py-2 overflow-y-auto">
+              {NAV_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-white/10 text-sm font-medium"
+                  >
+                    <Icon className="w-4 h-4 text-emerald-400" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-sm font-medium"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
+            </button>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Quick Lists / Whiteboard Drawer */}
+      {drawer !== "none" ? (
+        <div
+          onClick={() => setDrawer("none")}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-slate-900/95 border border-white/15 rounded-2xl p-5 text-white space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">
+                {drawer === "lists" ? "Quick Shopping List" : "Family Whiteboard"}
+              </h2>
+              <button type="button" onClick={() => setDrawer("none")}>
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {sidePane === "tasks" ? (
-              <div className="bg-nest-surface border border-nest-line rounded-[18px] p-5 flex-1">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-nest-muted">
-                    Today&apos;s Tasks
-                  </div>
-                  <span className="text-xs text-nest-muted">
-                    {home?.todayTasks.filter((t) => t.status !== "DONE").length ?? 0} remaining
-                  </span>
-                </div>
-
-                {home?.todayTasks && home.todayTasks.length > 0 ? (
-                  <ul className="divide-y divide-nest-line">
-                    {home.todayTasks.map((task) => {
-                      const done = task.status === "DONE";
-                      return (
-                        <li key={task.id} className="py-3 flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => toggleTask(task)}
-                            aria-label={`Mark ${task.title} as ${done ? "todo" : "done"}`}
-                            className={`w-10 h-10 rounded-xl border flex-none grid place-items-center transition-colors ${
-                              done
-                                ? "bg-nest-accent border-nest-accent text-white"
-                                : "border-nest-line bg-nest-paper hover:bg-nest-green"
-                            }`}
-                          >
-                            {done ? <Check className="w-5 h-5" /> : null}
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <div
-                              className={`text-sm font-medium truncate ${
-                                done ? "line-through text-nest-muted" : ""
-                              }`}
-                            >
-                              {task.title}
-                            </div>
-                            {task.schedule ? (
-                              <div className="text-xs text-nest-muted">
-                                {formatTime(task.schedule.scheduledAt)} ·{" "}
-                                {task.schedule.durationMin}m
-                                {task.assignee ? ` · ${task.assignee.displayName}` : ""}
-                              </div>
-                            ) : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <div className="text-sm text-nest-muted flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4" />
-                    <span>Nothing scheduled for today.</span>
-                  </div>
-                )}
-              </div>
-            ) : sidePane === "lists" ? (
-              <div className="bg-nest-surface border border-nest-line rounded-[18px] p-5 flex-1 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-nest-muted">
-                  Quick Shopping List
-                </div>
+            {drawer === "lists" ? (
+              <div className="space-y-3">
                 <form onSubmit={addShopItem} className="flex gap-2">
                   <input
                     type="text"
                     placeholder="Add item..."
                     value={newShopItem}
                     onChange={(e) => setNewShopItem(e.target.value)}
-                    className="flex-1 min-h-[40px] px-3 rounded-xl bg-nest-paper border border-nest-line text-sm"
+                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm"
                   />
                   <button
                     type="submit"
-                    className="min-h-[40px] px-3.5 rounded-xl bg-nest-accent text-white text-xs font-semibold"
+                    className="min-h-[42px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
                   >
                     Add
                   </button>
                 </form>
-                <ul className="divide-y divide-nest-line">
-                  {shopping.slice(0, 12).map((item) => (
+                <ul className="divide-y divide-white/10 max-h-80 overflow-y-auto">
+                  {shopping.slice(0, 15).map((item) => (
                     <li key={item.id} className="py-2.5 flex items-center gap-3">
                       <button
                         type="button"
                         onClick={() => toggleShop(item)}
-                        className={`w-8 h-8 rounded-lg border grid place-items-center ${
+                        className={`w-7 h-7 rounded-lg border grid place-items-center ${
                           item.checked
-                            ? "bg-nest-accent border-nest-accent text-white"
-                            : "border-nest-line bg-nest-paper"
+                            ? "bg-emerald-500 border-emerald-400 text-white"
+                            : "border-white/30 bg-white/10"
                         }`}
                       >
                         {item.checked ? <Check className="w-4 h-4" /> : null}
                       </button>
-                      <span
-                        className={`text-sm ${
-                          item.checked ? "line-through text-nest-muted" : ""
-                        }`}
-                      >
+                      <span className={item.checked ? "line-through text-white/50 text-sm" : "text-sm"}>
                         {item.name}
                       </span>
                     </li>
@@ -503,9 +557,22 @@ export default function HomePage() {
             ) : (
               <Whiteboard />
             )}
-          </aside>
-        ) : null}
-      </div>
-    </AppShell>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Sleep Overlay */}
+      {sleepMode ? (
+        <div
+          onClick={() => setSleepMode(false)}
+          className="fixed inset-0 z-50 bg-black/95 text-white/80 flex flex-col items-center justify-center cursor-pointer"
+        >
+          <div className="text-7xl sm:text-8xl font-light tabular-nums tracking-tight">
+            {liveTime || "--:--"}
+          </div>
+          <div className="text-lg text-white/50 mt-2">{liveDate} · Tap anywhere to wake</div>
+        </div>
+      ) : null}
+    </div>
   );
 }
