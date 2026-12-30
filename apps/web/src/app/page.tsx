@@ -186,6 +186,7 @@ export default function HomePage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [manualSleep, setManualSleep] = useState(false);
+  const [sleepDismissed, setSleepDismissed] = useState(false);
   const [screensaverActive, setScreensaverActive] = useState(false);
   const [calMode, setCalMode] = useState<CalendarBlockMode>("agenda");
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -345,6 +346,14 @@ export default function HomePage() {
     return () => clearInterval(id);
   }, [tz]);
 
+  const inScheduledSleep = isWithinSleepWindow(nowDate, prefs.sleepStart, prefs.sleepEnd);
+
+  useEffect(() => {
+    if (!inScheduledSleep) {
+      setSleepDismissed(false);
+    }
+  }, [inScheduledSleep]);
+
   useEffect(() => {
     if (prefs.layout === "full-calendar") {
       setCalMode("month");
@@ -477,7 +486,13 @@ export default function HomePage() {
   const effectiveTheme =
     prefs.theme === "auto" ? (localHour >= 7 && localHour < 19 ? "daylight" : "dark") : prefs.theme;
   const isDaylight = effectiveTheme === "daylight";
-  const isSleepWindow = manualSleep || isWithinSleepWindow(nowDate, prefs.sleepStart, prefs.sleepEnd);
+  const isSleepWindow = manualSleep || (inScheduledSleep && !sleepDismissed);
+
+  const wakeFromSleep = () => {
+    setManualSleep(false);
+    setSleepDismissed(true);
+    resetIdleTimer();
+  };
 
   const cardClass = isDaylight
     ? "rounded-3xl bg-white/85 backdrop-blur-md border border-slate-200/80 text-slate-900 shadow-sm"
@@ -653,7 +668,10 @@ export default function HomePage() {
             ) : null}
             <button
               type="button"
-              onClick={() => setManualSleep(true)}
+              onClick={() => {
+                setSleepDismissed(false);
+                setManualSleep(true);
+              }}
               className="min-h-[48px] min-w-[48px] rounded-2xl hover:bg-current/10 grid place-items-center"
               title="Sleep Mode"
             >
@@ -1026,6 +1044,7 @@ export default function HomePage() {
       {screensaverActive ? (
         <div
           onClick={resetIdleTimer}
+          onTouchStart={resetIdleTimer}
           className="fixed inset-0 z-30 flex items-end justify-start p-8 sm:p-12 cursor-pointer"
         >
           <div className="text-white drop-shadow-lg">
@@ -1096,8 +1115,12 @@ export default function HomePage() {
       {/* Sleep / Night Dim Overlay */}
       {isSleepWindow ? (
         <div
-          onClick={() => setManualSleep(false)}
-          className="fixed inset-0 z-50 bg-black/95 text-white/80 flex flex-col items-center justify-center cursor-pointer"
+          role="button"
+          tabIndex={0}
+          onClick={wakeFromSleep}
+          onTouchStart={wakeFromSleep}
+          onKeyDown={wakeFromSleep}
+          className="fixed inset-0 z-50 bg-black/95 text-white/80 flex flex-col items-center justify-center cursor-pointer touch-manipulation select-none"
         >
           <div className="text-7xl sm:text-8xl font-light tabular-nums tracking-tight">
             {liveTime || "--:--"}
