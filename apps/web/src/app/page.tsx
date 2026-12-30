@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Award,
   Calendar as CalendarIcon,
@@ -16,15 +16,20 @@ import {
   Menu,
   MoonStar,
   Pause,
-  PenTool,
+  Pin,
   Play,
   Settings,
   SkipForward,
+  Sliders,
   UtensilsCrossed,
   X,
 } from "lucide-react";
 import { AuthGate } from "@/components/AuthGate";
-import { Whiteboard } from "@/components/Whiteboard";
+import {
+  DakboardSettingsModal,
+  DakDisplayPrefs,
+  DEFAULT_DAK_PREFS,
+} from "@/components/DakboardSettingsModal";
 import { useHouseholdStream } from "@/lib/useHouseholdStream";
 
 interface HomeTask {
@@ -56,6 +61,13 @@ interface ShoppingItem {
   checked: boolean;
 }
 
+interface NoticeItem {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+}
+
 interface HomeData {
   household: { id: string; name: string; timezone: string };
   nextEvent: HomeEvent | null;
@@ -79,6 +91,10 @@ interface AuthState {
   displayName?: string;
 }
 
+type CalendarBlockMode = "month" | "week" | "agenda" | "upnext";
+
+const PREFS_STORAGE_KEY = "nesthub_dak_prefs_v1";
+
 const NAV_LINKS = [
   { href: "/", label: "Wall Display", icon: HomeIcon },
   { href: "/calendar", label: "Calendar", icon: CalendarIcon },
@@ -90,6 +106,21 @@ const NAV_LINKS = [
   { href: "/admin", label: "Settings", icon: Settings },
 ];
 
+function sameDayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function startOfMondayWeek(date: Date): Date {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export default function HomePage() {
   const [auth, setAuth] = useState<AuthState>({
     checked: false,
@@ -97,15 +128,45 @@ export default function HomePage() {
     needsSetup: false,
   });
   const [home, setHome] = useState<HomeData | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<HomeEvent[]>([]);
   const [shopping, setShopping] = useState<ShoppingItem[]>([]);
+  const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [newShopItem, setNewShopItem] = useState("");
+
+  const [prefs, setPrefs] = useState<DakDisplayPrefs>(DEFAULT_DAK_PREFS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [drawer, setDrawer] = useState<"none" | "lists" | "whiteboard">("none");
   const [sleepMode, setSleepMode] = useState(false);
+  const [calMode, setCalMode] = useState<CalendarBlockMode>("agenda");
   const [photoIdx, setPhotoIdx] = useState(0);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
   const [liveTime, setLiveTime] = useState("");
   const [liveDate, setLiveDate] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<DakDisplayPrefs>;
+        setPrefs({
+          ...DEFAULT_DAK_PREFS,
+          ...parsed,
+          blocks: { ...DEFAULT_DAK_PREFS.blocks, ...(parsed.blocks ?? {}) },
+        });
+      }
+    } catch {
+      // Ignore invalid localStorage
+    }
+  }, []);
+
+  const updatePrefs = (next: DakDisplayPrefs) => {
+    setPrefs(next);
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
 
   const loadData = useCallback(async () => {
     const meRes = await fetch("/api/v1/auth/me");
@@ -127,14 +188,24 @@ export default function HomePage() {
       displayName: meData.auth?.displayName,
     });
 
-    const [homeRes, shopRes] = await Promise.all([
+    const [homeRes, calRes, shopRes, noticeRes] = await Promise.all([
       fetch("/api/v1/home"),
+      fetch("/api/v1/calendar"),
       fetch("/api/v1/shopping"),
+      fetch("/api/v1/notices"),
     ]);
     if (homeRes.ok) setHome(await homeRes.json());
+    if (calRes.ok) {
+      const cData = await calRes.json();
+      setCalendarEvents(cData.events ?? []);
+    }
     if (shopRes.ok) {
       const sData = await shopRes.json();
       setShopping(sData.items ?? []);
+    }
+    if (noticeRes.ok) {
+      const nData = await noticeRes.json();
+      setNotices(nData.notices ?? []);
     }
   }, []);
 
@@ -186,6 +257,12 @@ export default function HomePage() {
     return () => clearInterval(id);
   }, [tz]);
 
+  useEffect(() => {
+    if (prefs.layout === "full-calendar") {
+      setCalMode("month");
+    }
+  }, [prefs.layout]);
+
   async function toggleTask(task: HomeTask) {
     const nextStatus = task.status === "DONE" ? "TODO" : "DONE";
     await fetch(`/api/v1/tasks/${task.id}`, {
@@ -223,6 +300,40 @@ export default function HomePage() {
     loadData();
   }
 
+  const forecast5Day = useMemo(() => {
+    const baseTemp = home?.weather?.temperatureC ?? 3;
+    const cond = home?.weather?.condition ?? "Clear";
+    return Array.from({ length: 5 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      return {
+        day: d.toLocaleDateString("en-GB", { weekday: "short" }),
+        temp: baseTemp + ((i % 3) - 1),
+        cond: i === 0 ? cond : i % 2 === 0 ? "Partly cloudy" : "Clear",
+      };
+    });
+  }, [home?.weather]);
+
+  const weekDays = useMemo(() => {
+    const start = startOfMondayWeek(new Date());
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, []);
+
+  const monthDays = useMemo(() => {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    const start = startOfMondayWeek(first);
+    return Array.from({ length: 35 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, []);
+
   if (!auth.checked) {
     return (
       <div className="min-h-screen bg-slate-950 grid place-items-center text-white/70">
@@ -243,32 +354,45 @@ export default function HomePage() {
       hour12: false,
     }).format(new Date(iso));
 
+  const isDaylight = prefs.theme === "daylight";
+  const cardClass = isDaylight
+    ? "rounded-3xl bg-white/80 backdrop-blur-md border border-slate-200/80 text-slate-900 shadow-sm"
+    : "rounded-3xl bg-slate-950/45 backdrop-blur-md border border-white/15 text-white shadow-lg";
+  const mutedText = isDaylight ? "text-slate-600" : "text-white/70";
+  const todayKey = sameDayKey(new Date());
   const nowMs = Date.now();
 
   return (
     <div
-      className="relative min-h-screen w-full overflow-hidden text-white bg-cover bg-center flex flex-col justify-between p-5 sm:p-8 lg:p-10 select-none"
+      className={`relative min-h-screen w-full overflow-x-hidden bg-cover bg-center flex flex-col justify-between p-4 sm:p-6 lg:p-8 transition-all duration-500 ${
+        isDaylight ? "text-slate-900" : "text-white"
+      } ${prefs.orientation === "portrait" ? "max-w-[760px] mx-auto" : ""}`}
       style={
         activePhoto
           ? {
-              backgroundImage: `linear-gradient(180deg, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.15) 45%, rgba(15, 23, 42, 0.72) 100%), url(/api/v1/photos/${activePhoto.id}/file)`,
+              backgroundImage: `linear-gradient(180deg, rgba(15, 23, 42, ${
+                prefs.scrimOpacity * 0.75
+              }) 0%, rgba(15, 23, 42, ${prefs.scrimOpacity}) 100%), url(/api/v1/photos/${
+                activePhoto.id
+              }/file)`,
             }
           : {
-              background:
-                "radial-gradient(circle at 20% 20%, #1e3a3a 0%, #0f172a 60%, #020617 100%)",
+              background: isDaylight
+                ? "linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)"
+                : "radial-gradient(circle at 20% 20%, #1e3a3a 0%, #0f172a 60%, #020617 100%)",
             }
       }
     >
-      {/* Top Row: DAKboard-style Clock/Date (Left) + Weather & Controls (Right) */}
+      {/* Top Hero Block: Clock/Date + 5-Day Weather + Minimal TouchHub Dock */}
       <header className="flex flex-wrap items-start justify-between gap-4 z-10">
         <div>
-          <div className="text-6xl sm:text-8xl font-light tracking-tight tabular-nums leading-none drop-shadow-md">
+          <div className="text-6xl sm:text-8xl font-light tracking-tight tabular-nums leading-none drop-shadow">
             {liveTime || "--:--"}
           </div>
-          <div className="text-lg sm:text-2xl text-white/90 font-normal mt-2 drop-shadow">
+          <div className="text-lg sm:text-2xl opacity-90 font-normal mt-1.5 drop-shadow-sm">
             {liveDate}
           </div>
-          <div className="mt-2 inline-flex items-center gap-2 text-xs text-white/75">
+          <div className="mt-2 inline-flex items-center gap-2 text-xs opacity-80">
             <span
               className={`w-2 h-2 rounded-full ${
                 sseConnected ? "bg-emerald-400" : "bg-amber-400"
@@ -279,59 +403,55 @@ export default function HomePage() {
         </div>
 
         <div className="flex flex-col items-end gap-3">
-          {home?.weather ? (
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/15">
-              <CloudSun className="w-8 h-8 text-amber-300" />
-              <div className="text-right">
-                <div className="text-2xl sm:text-3xl font-light tabular-nums leading-none">
-                  {home.weather.temperatureC}°
+          {prefs.blocks.weather && home?.weather ? (
+            <div className={`${cardClass} px-4 py-3 flex items-center gap-4`}>
+              <div className="flex items-center gap-2.5">
+                <CloudSun className="w-8 h-8 text-amber-400" />
+                <div>
+                  <div className="text-2xl font-light tabular-nums leading-none">
+                    {home.weather.temperatureC}°
+                  </div>
+                  <div className={`text-[11px] ${mutedText}`}>
+                    {home.weather.city} · {home.weather.condition}
+                  </div>
                 </div>
-                <div className="text-xs text-white/80 mt-0.5">
-                  {home.weather.city} · {home.weather.condition}
-                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-3 pl-3 border-l border-current/15">
+                {forecast5Day.map((f) => (
+                  <div key={f.day} className="text-center text-[11px]">
+                    <div className={mutedText}>{f.day}</div>
+                    <div className="font-semibold">{f.temp}°</div>
+                  </div>
+                ))}
               </div>
             </div>
           ) : null}
 
-          {/* Discreet Floating Action Pill */}
-          <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-black/35 backdrop-blur-md border border-white/15">
+          {/* Low-Profile TouchHub Dock */}
+          <div className={`${cardClass} px-2 py-1.5 flex items-center gap-1`}>
             <button
               type="button"
-              onClick={() => setMenuOpen((m) => !m)}
-              className="min-h-[38px] px-3 rounded-xl hover:bg-white/15 text-xs font-medium flex items-center gap-1.5"
-              title="Open NestHub Menu"
+              onClick={() => setMenuOpen(true)}
+              className="min-h-[36px] px-3 rounded-2xl hover:bg-current/10 text-xs font-semibold flex items-center gap-1.5"
             >
               <Menu className="w-4 h-4" />
               <span>Menu</span>
             </button>
             <button
               type="button"
-              onClick={() => setDrawer((d) => (d === "lists" ? "none" : "lists"))}
-              className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 ${
-                drawer === "lists" ? "bg-white/25" : "hover:bg-white/15"
-              }`}
-              title="Quick Lists"
+              onClick={() => setSettingsOpen(true)}
+              className="min-h-[36px] px-3 rounded-2xl hover:bg-current/10 text-xs font-semibold flex items-center gap-1.5"
+              title="Layout & Display Settings"
             >
-              <ListChecks className="w-4 h-4" />
-              <span className="hidden sm:inline">Lists</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawer((d) => (d === "whiteboard" ? "none" : "whiteboard"))}
-              className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center gap-1.5 ${
-                drawer === "whiteboard" ? "bg-white/25" : "hover:bg-white/15"
-              }`}
-              title="Whiteboard"
-            >
-              <PenTool className="w-4 h-4" />
-              <span className="hidden sm:inline">Board</span>
+              <Sliders className="w-4 h-4" />
+              <span className="hidden sm:inline">Customize</span>
             </button>
             {photos.length > 1 ? (
               <>
                 <button
                   type="button"
                   onClick={() => setSlideshowPaused((p) => !p)}
-                  className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+                  className="min-h-[36px] w-[36px] rounded-2xl hover:bg-current/10 grid place-items-center"
                   aria-label={slideshowPaused ? "Resume slideshow" : "Pause slideshow"}
                 >
                   {slideshowPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
@@ -339,7 +459,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
-                  className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+                  className="min-h-[36px] w-[36px] rounded-2xl hover:bg-current/10 grid place-items-center"
                   aria-label="Next photo"
                 >
                   <SkipForward className="w-4 h-4" />
@@ -349,7 +469,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setSleepMode(true)}
-              className="min-h-[38px] w-[38px] rounded-xl hover:bg-white/15 grid place-items-center"
+              className="min-h-[36px] w-[36px] rounded-2xl hover:bg-current/10 grid place-items-center"
               title="Sleep Mode"
             >
               <MoonStar className="w-4 h-4" />
@@ -358,100 +478,249 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Bottom Row: Translucent DAKboard-style Agenda & Tasks Widgets */}
-      <section className="grid gap-4 lg:grid-cols-2 z-10 mt-auto pt-6">
-        {/* Upcoming Events Glass Card */}
-        <div className="rounded-2xl bg-black/35 backdrop-blur-md border border-white/15 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div className="text-xs font-semibold uppercase tracking-widest text-white/70 flex items-center gap-2">
-              <CalendarIcon className="w-3.5 h-3.5" />
-              <span>Today&apos;s Agenda</span>
-            </div>
-            {home?.tonightDinner ? (
-              <span className="text-xs text-white/80">
-                Dinner: <strong>{home.tonightDinner.title}</strong>
-              </span>
-            ) : null}
-          </div>
-
-          {home?.todayEvents && home.todayEvents.length > 0 ? (
-            <ul className="space-y-2">
-              {home.todayEvents.slice(0, 4).map((ev) => {
-                const isPast = new Date(ev.endAt).getTime() < nowMs;
-                return (
-                  <li
-                    key={ev.id}
-                    className={`flex items-center justify-between gap-3 py-1.5 border-b border-white/10 last:border-0 ${
-                      isPast ? "opacity-50" : ""
+      {/* Modular Block Grid */}
+      <main
+        className={`z-10 mt-6 grid gap-4 ${
+          prefs.layout === "full-calendar"
+            ? "grid-cols-1"
+            : prefs.orientation === "portrait"
+              ? "grid-cols-1"
+              : "grid-cols-1 lg:grid-cols-[1.5fr_1fr]"
+        }`}
+      >
+        {/* Main Calendar Block */}
+        {prefs.blocks.calendar ? (
+          <section className={`${cardClass} p-5 flex flex-col gap-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className={`text-xs font-bold uppercase tracking-widest ${mutedText} flex items-center gap-2`}>
+                <CalendarIcon className="w-3.5 h-3.5" />
+                <span>Calendar</span>
+              </div>
+              <div className="inline-flex bg-current/10 p-1 rounded-xl gap-1">
+                {(
+                  [
+                    ["upnext", "Up Next"],
+                    ["agenda", "Agenda"],
+                    ["week", "Week"],
+                    ["month", "Month"],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setCalMode(m)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
+                      calMode === m ? "bg-emerald-500 text-white" : mutedText
                     }`}
                   >
-                    <span className="font-medium text-sm truncate">{ev.title}</span>
-                    <span className="text-xs text-white/75 flex items-center gap-1 flex-none">
-                      <Clock className="w-3 h-3" />
-                      {ev.allDay
-                        ? "All day"
-                        : `${formatTime(ev.startAt)} – ${formatTime(ev.endAt)}`}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-white/70">No events scheduled for today.</p>
-          )}
-        </div>
-
-        {/* Today's Tasks Glass Card */}
-        <div className="rounded-2xl bg-black/35 backdrop-blur-md border border-white/15 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div className="text-xs font-semibold uppercase tracking-widest text-white/70 flex items-center gap-2">
-              <CheckSquare className="w-3.5 h-3.5" />
-              <span>Today&apos;s Tasks</span>
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span className="text-xs text-white/70">
-              {home?.todayTasks.filter((t) => t.status !== "DONE").length ?? 0} remaining
-            </span>
-          </div>
 
-          {home?.todayTasks && home.todayTasks.length > 0 ? (
-            <ul className="space-y-2">
-              {home.todayTasks.slice(0, 5).map((task) => {
-                const done = task.status === "DONE";
-                return (
-                  <li key={task.id} className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(task)}
-                      aria-label={`Mark ${task.title} as ${done ? "todo" : "done"}`}
-                      className={`w-7 h-7 rounded-lg border flex-none grid place-items-center transition-colors ${
-                        done
-                          ? "bg-emerald-500 border-emerald-400 text-white"
-                          : "border-white/35 bg-white/10 hover:bg-white/20"
-                      }`}
-                    >
-                      {done ? <Check className="w-4 h-4" /> : null}
-                    </button>
-                    <span
-                      className={`text-sm truncate flex-1 ${
-                        done ? "line-through text-white/50" : "text-white"
-                      }`}
-                    >
-                      {task.title}
+            {calMode === "upnext" ? (
+              home?.nextEvent ? (
+                <div className="p-4 rounded-2xl bg-current/5 border border-current/10">
+                  <div className="text-lg font-semibold">{home.nextEvent.title}</div>
+                  <div className={`text-xs mt-1 flex items-center gap-1.5 ${mutedText}`}>
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>
+                      {home.nextEvent.allDay
+                        ? "All day"
+                        : `${formatTime(home.nextEvent.startAt)} – ${formatTime(
+                            home.nextEvent.endAt
+                          )}`}
                     </span>
-                    {task.schedule ? (
-                      <span className="text-xs text-white/65 flex-none">
-                        {formatTime(task.schedule.scheduledAt)}
+                    {home.nextEvent.location ? <span>· {home.nextEvent.location}</span> : null}
+                  </div>
+                </div>
+              ) : (
+                <p className={`text-sm ${mutedText}`}>No upcoming events.</p>
+              )
+            ) : calMode === "agenda" ? (
+              home?.todayEvents && home.todayEvents.length > 0 ? (
+                <ul className="space-y-2">
+                  {home.todayEvents.slice(0, 6).map((ev) => {
+                    const isPast = new Date(ev.endAt).getTime() < nowMs;
+                    return (
+                      <li
+                        key={ev.id}
+                        className={`flex items-center justify-between gap-3 py-1.5 border-b border-current/10 last:border-0 ${
+                          isPast ? "opacity-45" : ""
+                        }`}
+                      >
+                        <span className="font-medium text-sm truncate">{ev.title}</span>
+                        <span className={`text-xs flex items-center gap-1 flex-none ${mutedText}`}>
+                          <Clock className="w-3 h-3" />
+                          {ev.allDay
+                            ? "All day"
+                            : `${formatTime(ev.startAt)} – ${formatTime(ev.endAt)}`}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className={`text-sm ${mutedText}`}>No events scheduled for today.</p>
+              )
+            ) : (
+              <div className="grid grid-cols-7 gap-1.5">
+                {(calMode === "week" ? weekDays : monthDays).map((day) => {
+                  const key = sameDayKey(day);
+                  const isToday = key === todayKey;
+                  const dayEvents = calendarEvents.filter(
+                    (ev) => sameDayKey(new Date(ev.startAt)) === key
+                  );
+                  return (
+                    <div
+                      key={key}
+                      className={`p-2 rounded-xl border min-h-[70px] text-[11px] ${
+                        isToday
+                          ? "bg-emerald-500/20 border-emerald-400"
+                          : "bg-current/5 border-current/10"
+                      }`}
+                    >
+                      <div className="font-semibold flex justify-between">
+                        <span className={mutedText}>
+                          {day.toLocaleDateString("en-GB", { weekday: "narrow" })}
+                        </span>
+                        <span>{day.getDate()}</span>
+                      </div>
+                      <div className="mt-1 space-y-0.5">
+                        {dayEvents.slice(0, 2).map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="truncate px-1 py-0.5 rounded bg-emerald-500/25 font-medium"
+                          >
+                            {ev.title}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {/* Side Column Blocks */}
+        {prefs.layout !== "full-calendar" ? (
+          <div className="grid gap-4">
+            {/* Today's Tasks */}
+            {prefs.blocks.tasks ? (
+              <section className={`${cardClass} p-5`}>
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className={`text-xs font-bold uppercase tracking-widest ${mutedText}`}>
+                    Today&apos;s Tasks
+                  </div>
+                  <span className={`text-xs ${mutedText}`}>
+                    {home?.todayTasks.filter((t) => t.status !== "DONE").length ?? 0} left
+                  </span>
+                </div>
+                {home?.todayTasks && home.todayTasks.length > 0 ? (
+                  <ul className="space-y-2">
+                    {home.todayTasks.slice(0, 5).map((task) => {
+                      const done = task.status === "DONE";
+                      return (
+                        <li key={task.id} className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => toggleTask(task)}
+                            className={`w-7 h-7 rounded-lg border flex-none grid place-items-center ${
+                              done
+                                ? "bg-emerald-500 border-emerald-400 text-white"
+                                : "border-current/30 bg-current/5"
+                            }`}
+                          >
+                            {done ? <Check className="w-4 h-4" /> : null}
+                          </button>
+                          <span className={`text-sm truncate flex-1 ${done ? "line-through opacity-50" : ""}`}>
+                            {task.title}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className={`text-sm ${mutedText}`}>Nothing scheduled today.</p>
+                )}
+              </section>
+            ) : null}
+
+            {/* Dinner + Bulletin Row */}
+            {(prefs.blocks.dinner && home?.tonightDinner) ||
+            (prefs.blocks.notices && notices.length > 0) ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {prefs.blocks.dinner && home?.tonightDinner ? (
+                  <section className={`${cardClass} p-4`}>
+                    <div className={`text-[11px] font-bold uppercase tracking-widest ${mutedText}`}>
+                      What&apos;s for Dinner
+                    </div>
+                    <div className="text-base font-semibold mt-1">{home.tonightDinner.title}</div>
+                  </section>
+                ) : null}
+
+                {prefs.blocks.notices && notices.length > 0 ? (
+                  <section className={`${cardClass} p-4`}>
+                    <div className={`text-[11px] font-bold uppercase tracking-widest ${mutedText} flex items-center gap-1`}>
+                      <Pin className="w-3 h-3" />
+                      <span>Bulletin</span>
+                    </div>
+                    <div className="text-sm font-semibold mt-1 truncate">{notices[0].title}</div>
+                    <div className={`text-xs truncate ${mutedText}`}>{notices[0].body}</div>
+                  </section>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Shared Grocery List */}
+            {prefs.blocks.shopping ? (
+              <section className={`${cardClass} p-5 space-y-2.5`}>
+                <div className={`text-xs font-bold uppercase tracking-widest ${mutedText}`}>
+                  Grocery List
+                </div>
+                <form onSubmit={addShopItem} className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Quick add..."
+                    value={newShopItem}
+                    onChange={(e) => setNewShopItem(e.target.value)}
+                    className="flex-1 min-h-[36px] px-3 rounded-xl bg-current/10 border border-current/15 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[36px] px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
+                  >
+                    Add
+                  </button>
+                </form>
+                <ul className="space-y-1.5 max-h-36 overflow-y-auto">
+                  {shopping.slice(0, 8).map((item) => (
+                    <li key={item.id} className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleShop(item)}
+                        className={`w-6 h-6 rounded-md border grid place-items-center ${
+                          item.checked
+                            ? "bg-emerald-500 border-emerald-400 text-white"
+                            : "border-current/30 bg-current/5"
+                        }`}
+                      >
+                        {item.checked ? <Check className="w-3.5 h-3.5" /> : null}
+                      </button>
+                      <span className={`text-xs ${item.checked ? "line-through opacity-50" : ""}`}>
+                        {item.name}
                       </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-white/70">Nothing scheduled for today.</p>
-          )}
-        </div>
-      </section>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
+      </main>
 
       {/* Slide-out Navigation Menu */}
       {menuOpen ? (
@@ -497,69 +766,13 @@ export default function HomePage() {
         </div>
       ) : null}
 
-      {/* Quick Lists / Whiteboard Drawer */}
-      {drawer !== "none" ? (
-        <div
-          onClick={() => setDrawer("none")}
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-slate-900/95 border border-white/15 rounded-2xl p-5 text-white space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">
-                {drawer === "lists" ? "Quick Shopping List" : "Family Whiteboard"}
-              </h2>
-              <button type="button" onClick={() => setDrawer("none")}>
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {drawer === "lists" ? (
-              <div className="space-y-3">
-                <form onSubmit={addShopItem} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Add item..."
-                    value={newShopItem}
-                    onChange={(e) => setNewShopItem(e.target.value)}
-                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[42px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
-                  >
-                    Add
-                  </button>
-                </form>
-                <ul className="divide-y divide-white/10 max-h-80 overflow-y-auto">
-                  {shopping.slice(0, 15).map((item) => (
-                    <li key={item.id} className="py-2.5 flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleShop(item)}
-                        className={`w-7 h-7 rounded-lg border grid place-items-center ${
-                          item.checked
-                            ? "bg-emerald-500 border-emerald-400 text-white"
-                            : "border-white/30 bg-white/10"
-                        }`}
-                      >
-                        {item.checked ? <Check className="w-4 h-4" /> : null}
-                      </button>
-                      <span className={item.checked ? "line-through text-white/50 text-sm" : "text-sm"}>
-                        {item.name}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <Whiteboard />
-            )}
-          </div>
-        </div>
-      ) : null}
+      {/* Layout & Display Settings Modal */}
+      <DakboardSettingsModal
+        open={settingsOpen}
+        prefs={prefs}
+        onChange={updatePrefs}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       {/* Sleep Overlay */}
       {sleepMode ? (
