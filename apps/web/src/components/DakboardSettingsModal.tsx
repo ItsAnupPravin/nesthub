@@ -3,7 +3,7 @@
 import { Sliders, X } from "lucide-react";
 
 export type DakPresetLayout = "photo-split" | "full-calendar" | "command-grid";
-export type DakTheme = "dark" | "daylight";
+export type DakTheme = "dark" | "daylight" | "auto";
 export type DakOrientation = "landscape" | "portrait";
 
 export interface DakDisplayPrefs {
@@ -11,12 +11,13 @@ export interface DakDisplayPrefs {
   theme: DakTheme;
   orientation: DakOrientation;
   scrimOpacity: number;
+  idleMinutes: number;
   sleepStart: string;
   sleepEnd: string;
   blocks: {
     weather: boolean;
     calendar: boolean;
-    tasks: boolean;
+    chores: boolean;
     shopping: boolean;
     dinner: boolean;
     notices: boolean;
@@ -25,15 +26,16 @@ export interface DakDisplayPrefs {
 
 export const DEFAULT_DAK_PREFS: DakDisplayPrefs = {
   layout: "photo-split",
-  theme: "dark",
+  theme: "auto",
   orientation: "landscape",
-  scrimOpacity: 0.55,
+  scrimOpacity: 0.52,
+  idleMinutes: 2,
   sleepStart: "22:00",
   sleepEnd: "07:00",
   blocks: {
     weather: true,
     calendar: true,
-    tasks: true,
+    chores: true,
     shopping: true,
     dinner: true,
     notices: true,
@@ -77,12 +79,12 @@ export function DakboardSettingsModal({
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
             <Sliders className="w-5 h-5 text-emerald-400" />
-            <h2 className="text-lg font-semibold">Layout &amp; Display Settings</h2>
+            <h2 className="text-lg font-semibold">Display &amp; Layout Settings</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl hover:bg-white/10 grid place-items-center"
+            className="min-w-[48px] min-h-[48px] rounded-2xl hover:bg-white/10 grid place-items-center"
             aria-label="Close settings"
           >
             <X className="w-5 h-5" />
@@ -92,21 +94,33 @@ export function DakboardSettingsModal({
         {/* 3 Preset Screen Layouts */}
         <div className="space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
-            Screen Layout Preset
+            Preset Screen Layout
           </div>
           <div className="grid gap-2">
             {(
               [
-                ["photo-split", "Photo + Split Agenda", "Full-bleed photo with agenda & side blocks"],
-                ["full-calendar", "Full-Screen Monthly Calendar", "Edge-to-edge month grid over ambient backdrop"],
-                ["command-grid", "Family Command Grid", "Balanced multi-block wall dashboard"],
+                [
+                  "photo-split",
+                  "Ambient Photo + Agenda",
+                  "Full-bleed backdrop with calendar & daily side blocks",
+                ],
+                [
+                  "command-grid",
+                  "Family Command Grid",
+                  "Balanced multi-block wall dashboard for touchscreens",
+                ],
+                [
+                  "full-calendar",
+                  "Full-Screen Calendar",
+                  "Edge-to-edge calendar over ambient backdrop",
+                ],
               ] as const
             ).map(([key, title, desc]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => onChange({ ...prefs, layout: key })}
-                className={`text-left p-3.5 rounded-2xl border transition-colors ${
+                className={`min-h-[56px] text-left p-3.5 rounded-2xl border transition-colors ${
                   prefs.layout === key
                     ? "bg-emerald-500/20 border-emerald-400 text-white"
                     : "bg-white/5 border-white/10 text-white/80 hover:bg-white/10"
@@ -119,79 +133,111 @@ export function DakboardSettingsModal({
           </div>
         </div>
 
-        {/* Theme & Orientation */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
-              Theme
-            </div>
-            <div className="flex gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
-              {(["dark", "daylight"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => onChange({ ...prefs, theme: t })}
-                  className={`flex-1 py-2 rounded-lg text-xs font-semibold capitalize ${
-                    prefs.theme === t ? "bg-emerald-500 text-white" : "text-white/70"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+        {/* Theme Engine */}
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
+            Theme Engine
           </div>
+          <div className="grid grid-cols-3 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+            {(
+              [
+                ["daylight", "Daylight"],
+                ["dark", "Dark"],
+                ["auto", "Auto Sun"],
+              ] as const
+            ).map(([t, label]) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onChange({ ...prefs, theme: t })}
+                className={`min-h-[48px] rounded-xl text-xs font-semibold transition-colors ${
+                  prefs.theme === t ? "bg-emerald-500 text-white" : "text-white/70 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
-              Wall Mode
-            </div>
-            <div className="flex gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
-              {(["landscape", "portrait"] as const).map((o) => (
-                <button
-                  key={o}
-                  type="button"
-                  onClick={() => onChange({ ...prefs, orientation: o })}
-                  className={`flex-1 py-2 rounded-lg text-xs font-semibold capitalize ${
-                    prefs.orientation === o ? "bg-emerald-500 text-white" : "text-white/70"
-                  }`}
-                >
-                  {o}
-                </button>
-              ))}
-            </div>
+        {/* Wall Mode Orientation */}
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
+            Wall Display Orientation
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+            {(["landscape", "portrait"] as const).map((o) => (
+              <button
+                key={o}
+                type="button"
+                onClick={() => onChange({ ...prefs, orientation: o })}
+                className={`min-h-[48px] rounded-xl text-xs font-semibold capitalize ${
+                  prefs.orientation === o ? "bg-emerald-500 text-white" : "text-white/70"
+                }`}
+              >
+                {o}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Background Dimness */}
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-semibold uppercase tracking-wider text-white/60">
-            <span>Background Scrim Dimness</span>
+            <span>Photo Scrim Dimness</span>
             <span>{Math.round(prefs.scrimOpacity * 100)}%</span>
           </div>
           <input
             type="range"
-            min={0.2}
+            min={0.15}
             max={0.85}
             step={0.05}
             value={prefs.scrimOpacity}
             onChange={(e) => onChange({ ...prefs, scrimOpacity: Number(e.target.value) })}
-            className="w-full accent-emerald-400"
+            className="w-full h-10 accent-emerald-400"
           />
+        </div>
+
+        {/* Idle Photo Screensaver Timer */}
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
+            Idle Photo Screensaver
+          </div>
+          <div className="grid grid-cols-5 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+            {[
+              [0, "Off"],
+              [1, "1m"],
+              [2, "2m"],
+              [5, "5m"],
+              [10, "10m"],
+            ].map(([mins, label]) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => onChange({ ...prefs, idleMinutes: Number(mins) })}
+                className={`min-h-[48px] rounded-xl text-xs font-semibold ${
+                  prefs.idleMinutes === mins ? "bg-emerald-500 text-white" : "text-white/70"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Block Toggles */}
         <div className="space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
-            Visible Blocks
+            Visible Dashboard Blocks
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
                 ["weather", "Weather & 5-Day"],
                 ["calendar", "Calendar"],
-                ["tasks", "Today's Tasks"],
-                ["shopping", "Grocery List"],
-                ["dinner", "Dinner Highlight"],
+                ["chores", "Chores & Rewards"],
+                ["dinner", "Meals & Dinner"],
+                ["shopping", "Shopping List"],
                 ["notices", "Family Bulletin"],
               ] as const
             ).map(([key, label]) => (
@@ -199,7 +245,7 @@ export function DakboardSettingsModal({
                 key={key}
                 type="button"
                 onClick={() => toggleBlock(key)}
-                className={`py-2.5 px-3 rounded-xl border text-xs font-semibold text-left ${
+                className={`min-h-[48px] px-3 rounded-2xl border text-xs font-semibold text-left ${
                   prefs.blocks[key]
                     ? "bg-emerald-500/20 border-emerald-400 text-white"
                     : "bg-white/5 border-white/10 text-white/50"
@@ -212,7 +258,7 @@ export function DakboardSettingsModal({
           </div>
         </div>
 
-        {/* Night / Sleep Schedule */}
+        {/* Night / Sleep Dim Schedule */}
         <div className="space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-white/60">
             Night / Sleep Dim Schedule
@@ -224,7 +270,7 @@ export function DakboardSettingsModal({
                 type="time"
                 value={prefs.sleepStart}
                 onChange={(e) => onChange({ ...prefs, sleepStart: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-xs"
+                className="w-full min-h-[48px] px-3 rounded-2xl bg-white/10 border border-white/15 text-white text-sm"
               />
             </label>
             <label className="text-xs text-white/70 space-y-1">
@@ -233,7 +279,7 @@ export function DakboardSettingsModal({
                 type="time"
                 value={prefs.sleepEnd}
                 onChange={(e) => onChange({ ...prefs, sleepEnd: e.target.value })}
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-xs"
+                className="w-full min-h-[48px] px-3 rounded-2xl bg-white/10 border border-white/15 text-white text-sm"
               />
             </label>
           </div>
