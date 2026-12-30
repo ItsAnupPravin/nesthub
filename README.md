@@ -14,7 +14,7 @@ NestHub/
   tests/            # Vitest unit tests
   deploy/           # Containerfile, Podman/Docker Compose (SELinux :Z), backup/restore scripts
   scripts/          # Prototype checks & read-only Portal 2 ADB probe
-  docs/             # PRODUCT.md, ARCHITECTURE.md, ROADMAP.md, STATUS.md, ADR 0001
+  docs/             # PRODUCT.md, ARCHITECTURE.md, ROADMAP.md, STATUS.md, DEVICES.md, ADR 0001
   prototype/        # Immutable approved visual benchmark
 ```
 
@@ -39,7 +39,7 @@ npm run check:prototype
 ```
 
 ## Implemented Modules (see [docs/STATUS.md](docs/STATUS.md))
-- **Home (`/`)**: Photo-led ambient frame (~60/40), live timezone clock/date, slideshow controls, night mode, next event, today's scheduled tasks, and tonight's dinner.
+- **Home (`/`)**: Full-bleed **DAKboard / Skylight-inspired** wall display with 3 layout presets (`Ambient Photo + Agenda`, `Family Command Grid`, `Full-Screen Calendar`), **Warm Daylight / Ambient Dark / Auto Sunrise-Sunset** theme engine, idle photo screensaver, scheduled Sleep/Night dim overlay (tap anywhere to wake), **Family Member Filter Chips**, 5-day Weather strip, **Split-Day / Week / Month / Agenda** calendar switcher, Chores & Rewards progress bar, **What's for Dinner** + one-tap **Add Ingredients**, Shared Shopping List, and Family Bulletin.
 - **Calendar (`/calendar`)**: Day / Week / Month / Family / Agenda views, event editing, scheduled tasks, and DST-safe recurrence (`DAILY` / `WEEKLY` / `MONTHLY`).
 - **Plan (`/plan`)**: Unified 4-column Kanban board (**Backlog**, **Scheduled**, **In Progress**, **Done**) with project filter pills, drag-and-drop, and schedule/unschedule without data loss.
 - **Chores & Routines (`/chores`)**: Idempotent daily chore completions with `RewardLedger`, plus morning/evening routines.
@@ -55,7 +55,7 @@ npm run check:prototype
 | **Desktop** (Windows / Linux / macOS) | `apps/desktop/` (Tauri v2 shell) | Scaffolded; requires Rust (`cargo`) to compile |
 | **iOS / iPadOS** | PWA (`Add to Home Screen` via Safari) | Native Xcode app deferred per `docs/PRODUCT.md` |
 
-- **Galaxy Tab S10+ & Meta Portal 2:** See [apps/android/README.md](apps/android/README.md).
+- **Galaxy Tab S10+ & Meta Portal 2:** See [apps/android/README.md](apps/android/README.md) and measured specs/aspect ratios in [docs/DEVICES.md](docs/DEVICES.md). Both devices verified via ADB (`SM_X826B` and `Portal` Android 10 / API 29, safe coexistence with Immortal Launcher & PortalHub).
 - **Desktop (Windows / Linux / macOS):** See [apps/desktop/README.md](apps/desktop/README.md).
 - **Podman / Docker Compose (Fedora SELinux enforcing):** See [deploy/README.md](deploy/README.md).
 - **Portal 2 Diagnostics (read-only):** `scripts/portal_probe.sh`.

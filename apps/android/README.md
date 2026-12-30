@@ -19,4 +19,6 @@ Lightweight Kotlin Android client wrapping the self-hosted NestHub web app with:
 4. Launch **NestHub** and point it to your local server URL (e.g. `http://192.168.1.100:3000`).
 
 > **Note:** On **Galaxy Tab S10+**, you can also install NestHub directly from Chrome as a **PWA** (`Add to Home screen`) using the built-in `manifest.webmanifest` and `sw.js` service worker.
-> **Note:** APK compilation has not been run on this Windows machine yet because Android SDK/Gradle is not installed here.
+> **Verified Devices:** Debug APK built with Gradle 8.10.2 / JDK 17 / Android SDK 35 and installed/launched via ADB on:
+> - **Samsung Galaxy Tab S10+ (`SM_X826B`)**
+> - **Meta Portal 2 (`omni_prod`, Android 10 / API 29, `1280×800` landscape, WebView `com.facebook.portal.webview` 16.0.1.0.0.1038095491)** — see `docs/DEVICES.md`.
